@@ -76,7 +76,7 @@
                                    STM32F303VB and STM32F303VC Devices */
   /* #define STM32F303xE */   /*!< STM32F303RE, STM32F303VE, STM32F303ZE, STM32F303RD,
                                    STM32F303VD and STM32F303ZD Devices */
-  /* #define STM32F373xC */   /*!< STM32F373C8, STM32F373CB, STM32F373CC,
+  #define STM32F373xC   /*!< STM32F373C8, STM32F373CB, STM32F373CC,
                                    STM32F373R8, STM32F373RB, STM32F373RC,
                                    STM32F373V8, STM32F373VB and STM32F373VC Devices */
   /* #define STM32F334x8 */   /*!< STM32F334K4, STM32F334K6, STM32F334K8,

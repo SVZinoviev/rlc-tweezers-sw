@@ -42,6 +42,7 @@ src/system/system_clock.c \
 src/system/system_stm32f3xx.c \
 src/system/system_timebase_tim.c \
 src/system/stm32f3xx_it.c \
+src/drivers/tim.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_cortex.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_tim.c \
@@ -111,6 +112,7 @@ AS_INCLUDES =
 C_INCLUDES =  \
 -Isrc/app \
 -Isrc/system \
+-Isrc/drivers \
 -Isrc/mcu \
 -Isrc/mcu/CMSIS/Include \
 -Isrc/mcu/CMSIS/Device/ST/STM32F3xx/Include \
