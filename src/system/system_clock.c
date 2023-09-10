@@ -22,6 +22,7 @@ void system_clock_init(void)
     RCC_OscInitStruct.HSIState = RCC_HSI_ON;
     RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
     RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
+    RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT + 1;
     RCC_OscInitStruct.PLL.PLLMUL = RCC_PLL_MUL12;
     if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
     {

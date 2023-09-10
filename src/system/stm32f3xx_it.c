@@ -75,3 +75,12 @@ void TIM12_IRQHandler(void)
 {
   HAL_TIM_IRQHandler(&htim12);
 }
+
+/**
+  * @brief This function handles DMA1 channel3 global interrupt.
+  */
+extern DMA_HandleTypeDef hdma_dac1_ch1;
+void DMA1_Channel3_IRQHandler(void)
+{
+  HAL_DMA_IRQHandler(&hdma_dac1_ch1);
+}

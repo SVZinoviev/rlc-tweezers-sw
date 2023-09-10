@@ -43,6 +43,8 @@ src/system/system_stm32f3xx.c \
 src/system/system_timebase_tim.c \
 src/system/stm32f3xx_it.c \
 src/drivers/tim.c \
+src/drivers/dma.c \
+src/drivers/dac.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_cortex.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_tim.c \
@@ -53,7 +55,11 @@ src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_gpio.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_adc.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_adc_ex.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_rcc.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_rcc_ex.c
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_rcc_ex.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dma.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dac.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dac_ex.c
+
 
 # ASM sources
 ASM_SOURCES =  \
