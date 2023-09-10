@@ -4,7 +4,7 @@
 DAC_HandleTypeDef hdac1;
 DMA_HandleTypeDef hdma_dac1_ch1;
 
-static const uint16_t dac_wavegen_array[] = {
+static uint32_t dac_wavegen_array[] = {
 1945, 2060, 2176, 2290, 2403, 2514, 2623, 2729, 2832, 2932, 3028,3119,3206,3288,3364,3435,3500,
 3559,3612,3658,3697,3729,3754,3772,3783,3787,3783,3772,3754,3729,3697,3658,3612,3559,3500,3435,
 3364,3288,3206,3119,3028,2932,2832,2729,2623,2514,2403,2290,2176,2060,1945,1829,1714,1599,1486,
@@ -33,7 +33,7 @@ void DAC1_Init(void)
         error_handler();
     }
 
-    HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, (uint32_t)dac_wavegen_array, sizeof(dac_wavegen_array)/sizeof(uint16_t), DAC_ALIGN_12B_R);
+    HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, dac_wavegen_array, sizeof(dac_wavegen_array)/sizeof(uint32_t), DAC_ALIGN_12B_R);
 }
 
 void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
@@ -60,7 +60,7 @@ void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
         hdma_dac1_ch1.Init.PeriphInc = DMA_PINC_DISABLE;
         hdma_dac1_ch1.Init.MemInc = DMA_MINC_ENABLE;
         hdma_dac1_ch1.Init.PeriphDataAlignment = DMA_PDATAALIGN_HALFWORD;
-        hdma_dac1_ch1.Init.MemDataAlignment = DMA_MDATAALIGN_HALFWORD;
+        hdma_dac1_ch1.Init.MemDataAlignment = DMA_MDATAALIGN_WORD;
         hdma_dac1_ch1.Init.Mode = DMA_CIRCULAR;
         hdma_dac1_ch1.Init.Priority = DMA_PRIORITY_LOW;
         if (HAL_DMA_Init(&hdma_dac1_ch1) != HAL_OK)
