@@ -55,7 +55,7 @@ void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
 
         /* DAC1 DMA Init */
         /* DAC1_CH1 Init */
-        hdma_dac1_ch1.Instance = DMA1_Channel3;
+        hdma_dac1_ch1.Instance = DMA2_Channel3;
         hdma_dac1_ch1.Init.Direction = DMA_MEMORY_TO_PERIPH;
         hdma_dac1_ch1.Init.PeriphInc = DMA_PINC_DISABLE;
         hdma_dac1_ch1.Init.MemInc = DMA_MINC_ENABLE;
@@ -67,8 +67,6 @@ void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
         {
             error_handler();
         }
-
-        __HAL_DMA_REMAP_CHANNEL_ENABLE(HAL_REMAPDMA_TIM6_DAC1_CH1_DMA1_CH3);
 
         __HAL_LINKDMA(dacHandle, DMA_Handle1, hdma_dac1_ch1);
     }
