@@ -22,7 +22,7 @@ TARGET = rlc-meter
 # debug build?
 DEBUG = 1
 # optimization
-OPT = -Og
+OPT = -O3
 
 
 #######################################
@@ -37,6 +37,7 @@ BUILD_DIR = build
 # C sources
 C_SOURCES =  \
 src/app/main.c \
+src/app/pga.c \
 src/system/system_error.c \
 src/system/system_clock.c \
 src/system/system_stm32f3xx.c \
@@ -45,6 +46,10 @@ src/system/stm32f3xx_it.c \
 src/drivers/tim.c \
 src/drivers/dma.c \
 src/drivers/dac.c \
+src/drivers/spi.c \
+src/drivers/gpio.c \
+src/bsp/ads127l11.c \
+src/bsp/adg714.c \
 src/os/CMSIS_RTOS_V2/cmsis_os1.c \
 src/os/CMSIS_RTOS_V2/cmsis_os2.c \
 src/os/portable/GCC/ARM_CM4F/port.c \
@@ -69,7 +74,10 @@ src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_rcc.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_rcc_ex.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dma.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dac.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dac_ex.c
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dac_ex.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_spi.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_spi_ex.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_exti.c
 
 
 # ASM sources
@@ -130,6 +138,7 @@ C_INCLUDES =  \
 -Isrc/app \
 -Isrc/system \
 -Isrc/drivers \
+-Isrc/bsp \
 -Isrc/mcu \
 -Isrc/os \
 -Isrc/os/CMSIS_RTOS_V2 \
