@@ -9,6 +9,7 @@
 #include <stdbool.h>
 #include "adg714.h"
 #include "pga.h"
+#include "adc.h"
 
 static void thread_a_func(void *argument);
 
@@ -55,24 +56,26 @@ int main(void)
     return 0;
 }
 
-
-static struct adg714_interface adg714 = {SPI3_transmit_receive,
-                                  GPIO_set_adg714_sync_pin,
-                                  GPIO_set_adg714_reset_pin};
-
+volatile float data[100];
 static void thread_a_func(void *argument)
 {
     volatile uint32_t cnt = 0;
 
-    adg714_init(&adg714);
+    pga_init();
     pga_set_gain(PGA_GAIN_1);
     pga_set_mux(PGA_MUX_I);
 
+    adc_init();
+    adc_start();
+
     while(1)
     {
-        pga_set_gain(PGA_GAIN_1000);
         osDelay(2);
-        cnt++;
+        
+        data[cnt] = adc_read_data_mV();
+        if(cnt < sizeof(data)/sizeof(float)) {
+            cnt++;
+        } else {cnt = 0;}
     }
 }
 
