@@ -11,6 +11,7 @@ void GPIO_init(void)
     __HAL_RCC_GPIOB_CLK_ENABLE();
 
     __HAL_RCC_GPIOD_CLK_ENABLE();
+    __HAL_RCC_GPIOE_CLK_ENABLE();
 
     // ADC DRDY
     GPIO_InitStruct.Pin = GPIO_PIN_15;
@@ -50,13 +51,46 @@ void GPIO_init(void)
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
     HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_2, GPIO_PIN_SET);
+
+    // ADS127L11 pins
+    // ~CS
+    GPIO_InitStruct.Pin = GPIO_PIN_9;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+    HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_9, GPIO_PIN_SET);
+
+    // ~RESET
+    GPIO_InitStruct.Pin = GPIO_PIN_8;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, GPIO_PIN_SET);
+
+    // ~DRDY
+    GPIO_InitStruct.Pin = GPIO_PIN_15;
+    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+    HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+    // SYNC
+    GPIO_InitStruct.Pin = GPIO_PIN_6;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+    HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 }
 
+// Power suppply pins
 void GPIO_enable_analog_supply(bool is_enabled)
 {
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_9, is_enabled ? GPIO_PIN_SET : GPIO_PIN_RESET);
 }
 
+// ADG714 MUX pins
 void GPIO_set_adg714_sync_pin(bool is_set)
 {
     HAL_GPIO_WritePin(GPIOA, GPIO_PIN_2, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
@@ -65,4 +99,25 @@ void GPIO_set_adg714_sync_pin(bool is_set)
 void GPIO_set_adg714_reset_pin(bool is_set)
 {
     HAL_GPIO_WritePin(GPIOB, GPIO_PIN_1, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+
+// ADS172L11 ADC pins
+void GPIO_set_ads127l11_sync_pin(bool is_set)
+{
+    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+
+void GPIO_set_ads127l11_reset_pin(bool is_set)
+{
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+
+void GPIO_set_ads127l11_cs_pin(bool is_set)
+{
+    HAL_GPIO_WritePin(GPIOE, GPIO_PIN_9, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+
+bool GPIO_get_ads127l11_drdy_pin(void)
+{
+    HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_15) == GPIO_PIN_SET ? 1 : 0;
 }
