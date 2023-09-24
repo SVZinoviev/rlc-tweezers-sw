@@ -1,5 +1,7 @@
 #include "pga.h"
 #include "adg714.h"
+#include "gpio.h"
+#include "spi.h"
 
 #define PGA_GAIN_SWITCHES_GROUP (ADG714_SWITCH_A | ADG714_SWITCH_B | ADG714_SWITCH_C | \
                                  ADG714_SWITCH_F | ADG714_SWITCH_G | ADG714_SWITCH_H)
@@ -24,6 +26,16 @@ static uint8_t pga_mux_switches_lut[] = {
     PGA_MUX_U_SWITCHES,
     PGA_MUX_I_SWITCHES
 };
+
+static struct adg714_interface adg714 = {
+    SPI3_transmit_receive,
+    GPIO_set_adg714_sync_pin,
+    GPIO_set_adg714_reset_pin};
+
+void pga_init(void)
+{
+    adg714_init(&adg714);
+}
 
 void pga_set_gain(enum pga_gains gain)
 {
