@@ -46,6 +46,15 @@ void TIM2_init(void)
     HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
 }
 
+void TIM2_set_period(uint32_t period)
+{
+    htim2.Instance->CR1 &= ~TIM_CR1_CEN;
+    htim2.Instance->ARR = period;
+    htim2.Instance->CNT = 0;
+    htim2.Instance->CCR1 = period/2; // For the filter
+    htim2.Instance->CR1 |= TIM_CR1_CEN;
+}
+
 /* TIM4 init function */
 void TIM4_init(void)
 {
