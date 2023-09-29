@@ -15,6 +15,7 @@ enum pga_mux {
     PGA_MUX_I
 };
 
+void pga_init(void);
 void pga_set_gain(enum pga_gains gain);
 void pga_set_mux(enum pga_mux mux);
 
