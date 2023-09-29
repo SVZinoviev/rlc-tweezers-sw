@@ -154,6 +154,16 @@ exit:
     return ret;
 }
 
+int ads127l11_reset(void)
+{
+    int ret = ADS127L11_STAT_OK;
+
+    iface.reset_pin_control(0);
+    iface.reset_pin_control(1);
+
+    return ret;
+}
+
 int ads127l11_filter_set(enum ads127l11_filter n)
 {
     int ret = -1;
@@ -163,6 +173,23 @@ int ads127l11_filter_set(enum ads127l11_filter n)
     if(ret == ADS127L11_STAT_OK){
         config3_reg.bits.filter = n;
         ret = write_reg(CONFIG3_REG, config3_reg.val);
+    }
+
+    return ret;
+}
+
+int ads127l11_buffers_enable(bool is_enabled)
+{
+    int ret = -1;
+
+    ret = read_reg(CONFIG1_REG, &config1_reg.val);
+
+    if(ret == ADS127L11_STAT_OK){
+        config1_reg.bits.ainn_buf = is_enabled;
+        config1_reg.bits.ainp_buf = is_enabled;
+        config1_reg.bits.refp_buf = is_enabled;
+
+        ret = write_reg(CONFIG1_REG, config1_reg.val);
     }
 
     return ret;
@@ -239,7 +266,7 @@ int ads127l11_read_data(int32_t *raw_data)
 
     iface.cs_pin_control(1);
 
-    temp = rx_buffer[0] << 24 | rx_buffer[1] << 16 | rx_buffer[2] << 8;
+    temp = (uint32_t)rx_buffer[0] << 24 | (uint32_t)rx_buffer[1] << 16 | (uint32_t)rx_buffer[2] << 8;
     *raw_data = temp >> 8;
 
 exit:
