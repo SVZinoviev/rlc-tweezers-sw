@@ -242,9 +242,13 @@ exit:
 
 void ads127l11_hw_start(void)
 {
-    iface.start_conv_pin_control(1);
     iface.start_conv_pin_control(0);
     iface.start_conv_pin_control(1);
+}
+
+void ads127l11_hw_stop(void)
+{
+    iface.start_conv_pin_control(0);
 }
 
 int ads127l11_read_data(int32_t *raw_data)

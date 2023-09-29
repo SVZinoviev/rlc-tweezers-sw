@@ -38,6 +38,7 @@ int ads127l11_reset(void);
 int ads127l11_read_data(int32_t *raw_data);
 int ads127l11_soft_start(bool is_started);
 void ads127l11_hw_start(void);
+void ads127l11_hw_stop(void);
 int ads127l11_filter_set(enum ads127l11_filter n);
 int ads127l11_buffers_enable(bool is_enabled);
 #endif
