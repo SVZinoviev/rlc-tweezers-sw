@@ -49,6 +49,7 @@ src/drivers/dma.c \
 src/drivers/dac.c \
 src/drivers/spi.c \
 src/drivers/gpio.c \
+src/drivers/ext_interrupts.c \
 src/bsp/ads127l11.c \
 src/bsp/adg714.c \
 src/os/CMSIS_RTOS_V2/cmsis_os1.c \
