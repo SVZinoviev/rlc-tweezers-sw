@@ -11,9 +11,11 @@ void DMA_Init(void)
   __HAL_RCC_DMA2_CLK_ENABLE();
 
   /* DMA interrupt init */
-  /* DMA1_Channel3_IRQn interrupt configuration */
+  // SPI1 tx DMA channel
   HAL_NVIC_SetPriority(DMA1_Channel3_IRQn, 1, 0);
 
+  // SPI1 rx DMA channel
   HAL_NVIC_SetPriority(DMA1_Channel2_IRQn, 1, 0);
+  HAL_NVIC_EnableIRQ(DMA1_Channel2_IRQn);
 }
 
