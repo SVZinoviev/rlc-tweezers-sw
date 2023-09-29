@@ -15,7 +15,7 @@ void GPIO_init(void)
 
     // ADC DRDY
     GPIO_InitStruct.Pin = GPIO_PIN_15;
-    GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
+    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
     GPIO_InitStruct.Pull = GPIO_PULLDOWN;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
@@ -24,7 +24,7 @@ void GPIO_init(void)
     exti_config.GPIOSel = EXTI_GPIOB;
     exti_config.Line = EXTI_LINE_15;
     exti_config.Mode = EXTI_MODE_INTERRUPT;
-    exti_config.Trigger = EXTI_TRIGGER_RISING;
+    exti_config.Trigger = EXTI_TRIGGER_FALLING;
     HAL_EXTI_SetConfigLine(&hexti_15, &exti_config);
 
 
