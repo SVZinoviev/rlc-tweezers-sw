@@ -1,8 +1,6 @@
 #include "stm32f3xx_hal.h"
 #include "gpio.h"
 
-EXTI_HandleTypeDef hexti_15;
-
 void GPIO_init(void)
 {
     GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -19,14 +17,6 @@ void GPIO_init(void)
     GPIO_InitStruct.Pull = GPIO_PULLDOWN;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
     HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-    EXTI_ConfigTypeDef exti_config = {0};
-    exti_config.GPIOSel = EXTI_GPIOB;
-    exti_config.Line = EXTI_LINE_15;
-    exti_config.Mode = EXTI_MODE_INTERRUPT;
-    exti_config.Trigger = EXTI_TRIGGER_FALLING;
-    HAL_EXTI_SetConfigLine(&hexti_15, &exti_config);
-
 
     // Analog power supply enable
     GPIO_InitStruct.Pin = GPIO_PIN_9;
@@ -119,5 +109,5 @@ void GPIO_set_ads127l11_cs_pin(bool is_set)
 
 bool GPIO_get_ads127l11_drdy_pin(void)
 {
-    HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_15) == GPIO_PIN_SET ? 1 : 0;
+    return HAL_GPIO_ReadPin(GPIOB, GPIO_PIN_15) == GPIO_PIN_SET ? 1 : 0;
 }
