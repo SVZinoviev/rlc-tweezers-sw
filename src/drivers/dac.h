@@ -10,6 +10,8 @@ extern "C" {
 extern DAC_HandleTypeDef hdac1;
 
 void DAC1_Init(void);
+void DAC1_start(void);
+void DAC1_stop(void);
 
 #ifdef __cplusplus
 }

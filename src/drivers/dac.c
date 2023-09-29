@@ -35,8 +35,16 @@ void DAC1_Init(void)
     for(size_t i = 0; i < arr_size; i++) {
         dac_wavegen_array[i] = 4096/2 + (MAX_AMPL) * sin((3.14159265358979323846 * 2 * i) / arr_size);
     }
+}
 
+void DAC1_start(void)
+{
     HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, dac_wavegen_array, sizeof(dac_wavegen_array)/sizeof(uint32_t), DAC_ALIGN_12B_R);
+}
+
+void DAC1_stop(void)
+{
+    HAL_DAC_Stop_DMA(&hdac1, DAC_CHANNEL_1);
 }
 
 void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
