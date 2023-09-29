@@ -2,13 +2,12 @@
 #include "system_error.h"
 #include <math.h>
 
-#define DAC_MAX_AMPLITUDE_TRIMMING 3
 #define MAX_AMPL 1024
 
 DAC_HandleTypeDef hdac1;
 DMA_HandleTypeDef hdma_dac1_ch1;
 
-static uint32_t dac_wavegen_array[80];
+static uint32_t dac_wavegen_array[128];
 
 /* DAC1 init function */
 void DAC1_Init(void)
@@ -34,7 +33,7 @@ void DAC1_Init(void)
 
     size_t arr_size = sizeof(dac_wavegen_array)/sizeof(uint32_t);
     for(size_t i = 0; i < arr_size; i++) {
-        dac_wavegen_array[i] = MAX_AMPL + (MAX_AMPL - DAC_MAX_AMPLITUDE_TRIMMING) * sin((3.14159265358979323846 * 2 * i) / arr_size);
+        dac_wavegen_array[i] = 4096/2 + (MAX_AMPL) * sin((3.14159265358979323846 * 2 * i) / arr_size);
     }
 
     HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, dac_wavegen_array, sizeof(dac_wavegen_array)/sizeof(uint32_t), DAC_ALIGN_12B_R);
