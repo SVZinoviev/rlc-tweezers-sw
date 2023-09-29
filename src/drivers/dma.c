@@ -13,8 +13,7 @@ void DMA_Init(void)
   /* DMA interrupt init */
   /* DMA1_Channel3_IRQn interrupt configuration */
   HAL_NVIC_SetPriority(DMA1_Channel3_IRQn, 1, 0);
-  //HAL_NVIC_EnableIRQ(DMA1_Channel3_IRQn);
 
   HAL_NVIC_SetPriority(DMA1_Channel2_IRQn, 1, 0);
-  //HAL_NVIC_EnableIRQ(DMA1_Channel2_IRQn);
 }
+
