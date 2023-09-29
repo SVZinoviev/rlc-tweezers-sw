@@ -14,7 +14,7 @@ void TIM2_init(void)
     htim2.Instance = TIM2;
     htim2.Init.Prescaler = 0;
     htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
-    htim2.Init.Period = 4799;
+    htim2.Init.Period = 400 - 1 ;
     htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
     htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
     if (HAL_TIM_Base_Init(&htim2) != HAL_OK)
@@ -34,7 +34,7 @@ void TIM2_init(void)
     }
 
     sConfigOC.OCMode = TIM_OCMODE_PWM1;
-    sConfigOC.Pulse = 2399;
+    sConfigOC.Pulse = htim2.Init.Period / 2;
     sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
     sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
     if (HAL_TIM_OC_ConfigChannel(&htim2, &sConfigOC, TIM_CHANNEL_1) != HAL_OK)
@@ -49,7 +49,6 @@ void TIM2_init(void)
 /* TIM4 init function */
 void TIM4_init(void)
 {
-    TIM_SlaveConfigTypeDef sSlaveConfig = {0};
     TIM_OC_InitTypeDef sConfigOC = {0};
     TIM_ClockConfigTypeDef sClockSourceConfig = {0};
 
