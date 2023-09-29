@@ -10,6 +10,7 @@
 #include "adg714.h"
 #include "pga.h"
 #include "adc.h"
+#include "ext_interrupts.h"
 
 static void thread_a_func(void *argument);
 
@@ -46,6 +47,8 @@ int main(void)
     SPI1_init();
     SPI3_init();
 
+    ext_interrupts_init();
+
     osKernelInitialize();
     osThreadNew(thread_a_func, NULL, &task_a_attributes);
     osKernelStart();
@@ -57,10 +60,11 @@ int main(void)
 }
 
 volatile float data[100];
+uint8_t raw_data[3 * 100];
+int32_t temp;
+uint32_t raw_index;
 static void thread_a_func(void *argument)
 {
-    volatile uint32_t cnt = 0;
-
     pga_init();
     pga_set_gain(PGA_GAIN_1);
     pga_set_mux(PGA_MUX_I);
@@ -70,12 +74,23 @@ static void thread_a_func(void *argument)
 
     while(1)
     {
-        osDelay(2);
+        osDelay(40);
         
-        data[cnt] = adc_read_data_mV();
-        if(cnt < sizeof(data)/sizeof(float)) {
-            cnt++;
-        } else {cnt = 0;}
+        adc_data_collect(raw_data, 100);
+        
+        //SPI1_fast_rx_request(raw_data, 3);
+
+        // int cnt = 100;
+        // while(cnt--){
+        //     data[cnt] = adc_read_data_mV();
+        // }
+
+        for(int i = 0; i < 100; i++) {
+            raw_index = i*3;
+            temp = (uint32_t)raw_data[raw_index] << 24 | (uint32_t)raw_data[raw_index + 1] << 16 | (uint32_t)raw_data[raw_index + 2] << 8;
+            data[i] = (float)(temp >> 8);
+            data[i] = (data[i] * 2048.0) / ((16777215.0)/2);
+        }
     }
 }
 
