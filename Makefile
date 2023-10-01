@@ -39,6 +39,7 @@ C_SOURCES =  \
 src/app/main.c \
 src/app/pga.c \
 src/app/adc.c \
+src/app/wave_generator.c \
 src/system/system_error.c \
 src/system/system_clock.c \
 src/system/system_stm32f3xx.c \

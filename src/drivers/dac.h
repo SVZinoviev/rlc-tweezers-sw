@@ -10,8 +10,8 @@ extern "C" {
 extern DAC_HandleTypeDef hdac1;
 
 void DAC1_Init(void);
-void DAC1_start(void);
 void DAC1_stop(void);
+void DAC1_start(uint32_t *dac_wave_array, uint32_t points_count);
 
 #ifdef __cplusplus
 }
