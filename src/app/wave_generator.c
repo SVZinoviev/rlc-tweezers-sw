@@ -4,7 +4,8 @@
 #include "dac.h"
 #include "math.h"
 
-#define DAC_MAX 4096
+#define DAC_MAX                     4096
+#define WAVEGEN_POINT_PER_PERIOD    128
 
 #define DAC_MAX_AMPL ((DAC_MAX * WAVEGEN_MAX_AMPLITUDE_mV / 2) / (WAVEGEN_REF_mV / 2))
 
