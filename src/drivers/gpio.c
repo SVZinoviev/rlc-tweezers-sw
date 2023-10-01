@@ -85,11 +85,6 @@ void GPIO_set_adg714_reset_pin(bool is_set)
 }
 
 // ADS172L11 ADC pins
-void GPIO_set_ads127l11_sync_pin(bool is_set)
-{
-    HAL_GPIO_WritePin(GPIOB, GPIO_PIN_6, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
-}
-
 void GPIO_set_ads127l11_reset_pin(bool is_set)
 {
     HAL_GPIO_WritePin(GPIOE, GPIO_PIN_8, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
