@@ -49,6 +49,7 @@ src/drivers/dma.c \
 src/drivers/dac.c \
 src/drivers/spi.c \
 src/drivers/gpio.c \
+src/drivers/uart.c \
 src/drivers/ext_interrupts.c \
 src/bsp/ads127l11.c \
 src/bsp/adg714.c \
@@ -79,7 +80,9 @@ src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dac.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dac_ex.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_spi.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_spi_ex.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_exti.c
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_exti.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_uart.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_uart_ex.c
 
 
 # ASM sources
@@ -173,9 +176,9 @@ CFLAGS += -MMD -MP -MF"$(@:%.o=%.d)"
 LDSCRIPT = src/mcu/STM32F373CCTx_FLASH.ld
 
 # libraries
-LIBS = -lc -lm -lnosys 
+LIBS = -lc -lm -lnosys
 LIBDIR = 
-LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBDIR) $(LIBS) -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections
+LDFLAGS = $(MCU) -specs=nano.specs -T$(LDSCRIPT) $(LIBDIR) $(LIBS) -Wl,-Map=$(BUILD_DIR)/$(TARGET).map,--cref -Wl,--gc-sections -u _printf_float
 
 # default action: build all
 all: $(BUILD_DIR)/$(TARGET).elf $(BUILD_DIR)/$(TARGET).hex $(BUILD_DIR)/$(TARGET).bin
