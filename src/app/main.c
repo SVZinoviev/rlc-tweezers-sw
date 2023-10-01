@@ -13,6 +13,7 @@
 #include "ext_interrupts.h"
 #include "math.h"
 #include "uart.h"
+#include "wave_generator.h"
 #include "stdio.h"
 #include "string.h"
 
@@ -42,8 +43,6 @@ int main(void)
 
     GPIO_init();
 
-    TIM_timing_gen_init();
-
     DMA_Init();
     DAC1_Init();
 
@@ -58,7 +57,6 @@ int main(void)
     osThreadNew(thread_a_func, NULL, &task_a_attributes);
     osKernelStart();
 
-
     while(1);
 
     return 0;
@@ -67,21 +65,6 @@ int main(void)
 #define ELEMENTS 100
 
 static void calc_im_re(float *Im, float *Re);
-
-void wavegen_sync_start(void)
-{
-    DAC1_stop();
-    TIM_timing_gen_stop();
-
-    DAC1_start();
-    TIM_timing_gen_start();
-}
-
-void wavegen_stop(void)
-{
-    DAC1_stop();
-    TIM_timing_gen_stop();
-}
 
 //volatile float data[ELEMENTS];
 uint8_t raw_data[3 * ELEMENTS];
@@ -92,14 +75,16 @@ float R, X, C, L;
 char print_buffer[100];
 static void thread_a_func(void *argument)
 {
+    wave_generator_init();
+    wave_generator_set_frequency_10kHz();
+    wave_generator_stop();
+
     pga_init();
     pga_set_gain(PGA_GAIN_1);
     pga_set_mux(PGA_MUX_U);
 
     adc_init();
     adc_set_sampling_rate(ADC_SAMPLING_RATE_100kHz);
-
-    TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_1280kHz);
 
     while(1)
     {
@@ -109,9 +94,9 @@ static void thread_a_func(void *argument)
         pga_set_mux(PGA_MUX_U);
 
         // Measure U
-        wavegen_sync_start();
+        wave_generator_start();
         adc_data_collect(raw_data, ELEMENTS);
-        wavegen_stop();
+        wave_generator_stop();
 
         calc_im_re(&ImU, &ReU);
         ReU *= 1E-3 * 0.1;
@@ -121,9 +106,9 @@ static void thread_a_func(void *argument)
         pga_set_gain(PGA_GAIN_1);
         pga_set_mux(PGA_MUX_I);
 
-        wavegen_sync_start();
+        wave_generator_start();
         adc_data_collect(raw_data, ELEMENTS);
-        wavegen_stop();
+        wave_generator_stop();
 
         calc_im_re(&ImI, &ReI);
         ImI *= 6.25E-07;
