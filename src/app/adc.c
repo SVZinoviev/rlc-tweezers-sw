@@ -32,10 +32,10 @@ int adc_init(void)
     ads127l11.drdy_pin_get_state = GPIO_get_ads127l11_drdy_pin;
     ads127l11.reset_pin_control = GPIO_set_ads127l11_reset_pin;
     ads127l11.spi_transmit_receive = SPI1_transmit_receive;
-    ads127l11.start_conv_pin_control = GPIO_set_ads127l11_sync_pin;
+    ads127l11.start_conv_pin_control = NULL;
 
     ads127l11_init(&ads127l11);
-    ads127l11_filter_set(ADS127L11_FILTER_SINC4_OSR128);
+    ads127l11_filter_set(ADS127L11_FILTER_SINC4_OSR512);
     ads127l11_buffers_enable(1);
 
     ext_interrupts_set_cb(ADC_EXT_INTERRUPT_LINE, adc_data_ready_handler);
@@ -43,28 +43,44 @@ int adc_init(void)
     return ret;
 }
 
-void adc_update(void)
+int adc_set_sampling_rate(enum adc_sampling_rate rate)
 {
-    ads127l11_update_status();
-}
+    int ret = 0;
+    enum ads127l11_filter flt;
 
-void adc_start(void)
-{
-    ads127l11_hw_start();
-}
+    switch(rate) {
+        case ADC_SAMPLING_RATE_100kHz:
+            flt = ADS127L11_FILTER_SINC4_OSR128;
+        break;
 
-void adc_stop(void)
-{
-    ads127l11_soft_start(0);
-}
+        case ADC_SAMPLING_RATE_50kHz:
+            flt = ADS127L11_FILTER_SINC4_OSR256;
+        break;
 
-float adc_read_data_mV(void)
-{
-    int32_t data;
+        case ADC_SAMPLING_RATE_25kHz:
+            flt = ADS127L11_FILTER_SINC4_OSR512;
+        break;
 
-    ads127l11_read_data(&data);
+        case ADC_SAMPLING_RATE_12_5kHz:
+            flt = ADS127L11_FILTER_SINC4_OSR1024;
+        break;
 
-    return (2048.0 * (double)data)/ ((16777215.0) / 2.0);
+        case ADC_SAMPLING_RATE_6_25kHz:
+            flt = ADS127L11_FILTER_SINC4_OSR2048;
+        break;
+
+        case ADC_SAMPLING_RATE_10kHz:
+            flt = ADS127L11_FILTER_SINC4_SINC1_OSR40;
+        break;
+
+        case ADC_SAMPLING_RATE_1kHz:
+            flt = ADS127L11_FILTER_SINC4_SINC1_OSR400;
+        break;
+    }
+
+    ret = ads127l11_filter_set(flt);
+
+    return ret;
 }
 
 int adc_data_collect(uint8_t *buffer, uint32_t words)
@@ -76,15 +92,9 @@ int adc_data_collect(uint8_t *buffer, uint32_t words)
         collect_request.words_count = words;
         
         adc_caller_task = xTaskGetCurrentTaskHandle();
-
-        ads127l11_hw_stop();
-
-        osDelay(1);
         
         ext_interrupts_clear_pending(ADC_EXT_INTERRUPT_LINE);
         ext_interrupts_enable(ADC_EXT_INTERRUPT_LINE);
-
-        ads127l11_hw_start();
 
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     }
