@@ -76,6 +76,8 @@ int adc_set_sampling_rate(enum adc_sampling_rate rate)
         case ADC_SAMPLING_RATE_1kHz:
             flt = ADS127L11_FILTER_SINC4_SINC1_OSR400;
         break;
+
+        default: flt = ADS127L11_FILTER_SINC4_SINC1_OSR400;
     }
 
     ret = ads127l11_filter_set(flt);
