@@ -104,6 +104,18 @@ int adc_data_collect(uint8_t *buffer, uint32_t words)
     return ret;
 }
 
+void adc_convert_raw_to_int32(uint8_t *raw, int32_t *i32_data, size_t count)
+{
+    uint32_t raw_index = 0;
+    int32_t temp;
+
+    for(int i = 0; i < count; i++) {
+        raw_index = i * 3;
+        temp = (uint32_t)raw[raw_index] << 24 | (uint32_t)raw[raw_index + 1] << 16 | (uint32_t)raw[raw_index + 2] << 8;
+        i32_data[i] = temp >> 8;
+    }
+}
+
 static void adc_data_ready_handler(void)
 {
     BaseType_t higher_prio_task_woken = pdFALSE;
