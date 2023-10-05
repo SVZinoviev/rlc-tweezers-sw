@@ -16,6 +16,7 @@
 #include "wave_generator.h"
 #include "stdio.h"
 #include "string.h"
+#include "impedance_calc.h"
 
 static void thread_a_func(void *argument);
 
@@ -28,8 +29,8 @@ const osThreadAttr_t task_a_attributes = {
 
 int main(void)
 {
-    FPU->FPCCR &= ~FPU_FPCCR_ASPEN_Msk;
-    FPU->FPCCR &= ~FPU_FPCCR_LSPEN_Msk;
+    // FPU->FPCCR &= ~FPU_FPCCR_ASPEN_Msk;
+    // FPU->FPCCR &= ~FPU_FPCCR_LSPEN_Msk;
 
     HAL_Init();
 
@@ -64,14 +65,20 @@ int main(void)
 
 #define ELEMENTS 100
 
-static void calc_im_re(float *Im, float *Re);
+void measure(void);
 
-//volatile float data[ELEMENTS];
 uint8_t raw_data[3 * ELEMENTS];
+
+//int32_t acc_data[ELEMENTS];
+int32_t i32_data[ELEMENTS];
+
+float coeff = 0.1;
+
 float ImU, ReU, ImI, ReI, ftemp;
 int32_t temp;
 float R, X, C, L;
-
+float Vch_phase = -1.38;
+float Ich_phase = -1.3815;
 char print_buffer[100];
 static void thread_a_func(void *argument)
 {
@@ -81,73 +88,77 @@ static void thread_a_func(void *argument)
 
     pga_init();
     pga_set_gain(PGA_GAIN_1);
-    pga_set_mux(PGA_MUX_U);
+    pga_set_mux(PGA_MUX_DISABLE);
 
     adc_init();
     adc_set_sampling_rate(ADC_SAMPLING_RATE_100kHz);
 
     while(1)
     {
-        osDelay(1);
+        //osDelay(1);
 
-        pga_set_gain(PGA_GAIN_10);
+        pga_set_gain(PGA_GAIN_1);
         pga_set_mux(PGA_MUX_U);
 
         // Measure U
-        wave_generator_start();
-        adc_data_collect(raw_data, ELEMENTS);
-        wave_generator_stop();
+        measure();
 
-        calc_im_re(&ImU, &ReU);
-        ReU *= 1E-3 * 0.1;
-        ImU *= 1E-3 * 0.1;
+        impedance_calc_im_re(i32_data, ELEMENTS, 10, &ImU, &ReU, Vch_phase);
+        ReU *= 1E-3;
+        ImU *= 1E-3;
 
         // Measure I
-        pga_set_gain(PGA_GAIN_1);
         pga_set_mux(PGA_MUX_I);
+        pga_set_gain(PGA_GAIN_10);
 
-        wave_generator_start();
-        adc_data_collect(raw_data, ELEMENTS);
-        wave_generator_stop();
+        measure();
 
-        calc_im_re(&ImI, &ReI);
-        ImI *= 6.25E-07;
-        ReI *= 6.25E-07;
+        impedance_calc_im_re(i32_data, ELEMENTS, 10, &ImI, &ReI, Ich_phase);
+        ImI *= 6.25E-07*1.017 * 0.1;
+        ReI *= 6.25E-07*1.017 * 0.1;
 
         // Calc
-        R = (ImU * ImI + ReU * ReI) / (ImI * ImI + ReI * ReI);
+        R = R * 0.3 + 0.7 * (ImU * ImI + ReU * ReI) / (ImI * ImI + ReI * ReI);
+
         X = (ImI * ReU - ReI * ImU) / (ImI * ImI + ReI * ReI);
 
-        C = 1/(2 * 3.14159265358979323846 * X * 10000);
-        L = X / (2 * 3.14159265358979323846 * 10000);
+        C = 1/(2 * 3.14159265358979323846F * X * 100);
+        L = X / (2 * 3.14159265358979323846F * 100);
 
-        sprintf(print_buffer, "R: %4.5E C: %4.5E L: %4.5E\n\r", R, C, L);
+        sprintf(print_buffer, "R: %1.3E C: %1.3E L: %1.3E\n\r", R, C, L);
         USART2_tx(print_buffer, strlen(print_buffer));
+
+
+        // wave_generator_start();
+        // adc_data_collect(raw_data, ELEMENTS);
+        // convert_raw_to_int32(raw_data, data);
+        // wave_generator_stop();
+
+        // osDelay(10);
     }
 }
 
-
-
-//double phase_corr = -3.14159265358979323846/4.0 + 0.2;
-float phase_corr = 0.0F;
-static void calc_im_re(float *Im, float *Re)
+void measure(void)
 {
-    uint32_t raw_index = 0;
+    //bool first = true;
+    //memset(acc_data, 0, sizeof(acc_data));
 
-    *Im = 0;
-    *Re = 0;
+    //for(int k = 0; k < 16; k++) {
+        wave_generator_start();
+        adc_data_collect(raw_data, ELEMENTS);
+        wave_generator_stop();
 
-    for(int i = 0; i < ELEMENTS; i++) {
-        raw_index = i * 3;
-        temp = (uint32_t)raw_data[raw_index] << 24 | (uint32_t)raw_data[raw_index + 1] << 16 | (uint32_t)raw_data[raw_index + 2] << 8;
-        
-        ftemp = -(temp >> 8);
-        ftemp = ftemp * 2048.0F / ((16777215.0F)/2.0F);
-        
-        *Im += ftemp * cos(2.0F * 3.14159265358979323846F * ((float)i / 10.0F) + phase_corr);
-        *Re += ftemp * sin(2.0F * 3.14159265358979323846F * ((float)i / 10.0F) + phase_corr);
-    }
+        adc_convert_raw_to_int32(raw_data, i32_data, ELEMENTS);
 
-    *Im /= ELEMENTS/2;
-    *Re /= ELEMENTS/2;
+        // if(first) {
+        //     for(int i = 0; i < ELEMENTS; i++) {
+        //         acc_data[i] = i32_data[i];
+        //     }
+        //     first = false;
+        // }
+
+        // for(int i = 0; i < ELEMENTS; i++) {
+        //     acc_data[i] = acc_data[i] * 0.95F + i32_data[i] * 0.05F;
+        // }
+    //}
 }
