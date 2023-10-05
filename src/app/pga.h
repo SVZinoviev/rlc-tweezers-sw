@@ -12,7 +12,8 @@ enum pga_gains {
 
 enum pga_mux {
     PGA_MUX_U = 0,
-    PGA_MUX_I
+    PGA_MUX_I,
+    PGA_MUX_DISABLE
 };
 
 void pga_init(void);

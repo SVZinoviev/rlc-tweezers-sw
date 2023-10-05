@@ -8,13 +8,14 @@
 
 #define PGA_GAIN_1_SWITCHES         (ADG714_SWITCH_A | ADG714_SWITCH_H)
 #define PGA_GAIN_10_SWITCHES        (ADG714_SWITCH_B | ADG714_SWITCH_H)
-#define PGA_GAIN_100_SWITCHES       (ADG714_SWITCH_C | ADG714_SWITCH_H)
+#define PGA_GAIN_100_SWITCHES       (ADG714_SWITCH_B | ADG714_SWITCH_G)
 #define PGA_GAIN_1000_SWITCHES      (ADG714_SWITCH_C | ADG714_SWITCH_G)
 
 #define PGA_MUX_SWITCHES_GROUP (ADG714_SWITCH_E | ADG714_SWITCH_D)
 
 #define PGA_MUX_U_SWITCHES (ADG714_SWITCH_D)
 #define PGA_MUX_I_SWITCHES (ADG714_SWITCH_E)
+#define PGA_MUX_DIS_SWITCHES  0
 
 static uint8_t pga_gain_switches_lut[] = {
     PGA_GAIN_1_SWITCHES,
@@ -24,7 +25,8 @@ static uint8_t pga_gain_switches_lut[] = {
 
 static uint8_t pga_mux_switches_lut[] = {
     PGA_MUX_U_SWITCHES,
-    PGA_MUX_I_SWITCHES
+    PGA_MUX_I_SWITCHES,
+    PGA_MUX_DIS_SWITCHES
 };
 
 static struct adg714_interface adg714 = {
