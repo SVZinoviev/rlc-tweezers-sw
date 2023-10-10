@@ -55,8 +55,30 @@ void impedance_calc_im_re(int32_t *i32_data, size_t array_size, size_t elements_
     *Re = 0;
 
     for(int i = 0; i < array_size; i++) {
-        *Im += i32_data[i] * cosf(2.0 * PI * (i % elements_per_period) / (float)elements_per_period + phase); // Sin signal is IN phase
-        *Re += i32_data[i] * sinf(2.0 * PI * (i % elements_per_period) / (float)elements_per_period + phase); // 
+        *Im += -i32_data[i] * cosf(2.0 * PI * (i % elements_per_period) / (float)elements_per_period + phase); // Sin signal is IN phase
+        *Re += -i32_data[i] * sinf(2.0 * PI * (i % elements_per_period) / (float)elements_per_period + phase); // 
+    }
+
+    *Im /= array_size/2;
+    *Re /= array_size/2;
+}
+
+void impedance_calc_im_re_24bit(uint8_t *raw24_data, size_t array_size, size_t elements_per_period, float *Im, float *Re, float phase)
+{
+    int32_t temp;
+    uint32_t raw_index = 0;
+
+    *Im = 0;
+    *Re = 0;
+
+    for(int i = 0; i < array_size; i++) {
+        raw_index = i * 3;
+
+        temp = (uint32_t)raw24_data[raw_index] << 24 | (uint32_t)raw24_data[raw_index + 1] << 16 | (uint32_t)raw24_data[raw_index + 2] << 8;
+        temp >>= 8;
+
+        *Im += -temp * cosf(2.0 * PI * (i % elements_per_period) / (float)elements_per_period + phase); // Sin signal is IN phase
+        *Re += -temp * sinf(2.0 * PI * (i % elements_per_period) / (float)elements_per_period + phase); // 
     }
 
     *Im /= array_size/2;
@@ -70,12 +92,12 @@ void impedance_calc_params(float freq_Hz, float Rr, struct complex_components *c
     float PI2F = 2 * PI * freq_Hz;
 
     // Series equivalent resistance
-    params->Rs = (complex_iu->ImU * complex_iu->ImI + complex_iu->ReU * complex_iu->ReI) / \
-                 (complex_iu->ImI * complex_iu->ImI + complex_iu->ReI * complex_iu->ReI);
+    params->Rs = Rr * (complex_iu->ImU * complex_iu->ImI + complex_iu->ReU * complex_iu->ReI) / \
+                      (complex_iu->ImI * complex_iu->ImI + complex_iu->ReI * complex_iu->ReI);
 
     // Reactance
     X = Rr * (complex_iu->ImU * complex_iu->ReI - complex_iu->ReU * complex_iu->ImI) / \
-              (complex_iu->ImI * complex_iu->ImI + complex_iu->ReI * complex_iu->ReI);
+             (complex_iu->ImI * complex_iu->ImI + complex_iu->ReI * complex_iu->ReI);
 
     // Series mode
     params->Ls = X / PI2F;
@@ -88,4 +110,37 @@ void impedance_calc_params(float freq_Hz, float Rr, struct complex_components *c
     params->Rp = params->Rs * (1 + 1/D_square);
     params->Lp = params->Ls * (1 + D_square);
     params->Cp = params->Cs / (1 + D_square);
+}
+
+
+void impedance_calc_adjust_phase(int32_t *p_data, size_t len, size_t elem_per_period, float *ch_phase)
+{
+    float eps = 1;
+    float phase_min = -3.14;
+    float phase_max = 3.14;
+    float phase = 0;
+
+    float Im, Re;
+
+    while(1) {
+        impedance_calc_im_re(p_data, len, elem_per_period, &Im, &Re, phase);
+
+        if(Im < eps && Im > -eps) {
+            break;
+        }
+
+        if(Im > eps) {
+            phase_max = phase;
+            phase = (phase + phase_min) / 2;
+            continue;
+        }
+
+        if(Im < eps) {
+            phase_min = phase;
+            phase = (phase + phase_max) / 2;
+            continue;
+        }
+    }
+
+    *ch_phase = phase;
 }
