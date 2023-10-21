@@ -1,6 +1,8 @@
 #ifndef __WAVE_GENERATOR__
 #define __WAVE_GENERATOR__
 
+#include <stdint.h>
+
 #define WAVEGEN_MAX_AMPLITUDE_mV 1000
 #define WAVEGEN_REF_mV           3300
 
@@ -11,5 +13,7 @@ void wave_generator_start(void);
 void wave_generator_set_frequency_10kHz(void);
 void wave_generator_set_frequency_1kHz(void);
 void wave_generator_set_frequency_100Hz(void);
+
+void wave_generator_set_frequency_Hz(uint16_t freq_Hz);
 
 #endif

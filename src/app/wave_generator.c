@@ -3,6 +3,7 @@
 #include "tim.h"
 #include "dac.h"
 #include "math.h"
+#include "gpio.h"
 
 #define DAC_MAX                     4096
 #define WAVEGEN_POINT_PER_PERIOD    128
@@ -36,10 +37,34 @@ void wave_generator_set_frequency_100Hz(void)
     TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_12800Hz);
 }
 
+void wave_generator_set_frequency_Hz(uint16_t freq_Hz)
+{
+    switch(freq_Hz) {
+        case 100:
+            TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_12800Hz);
+            GPIO_set_filter_FMD0(1);
+            GPIO_set_filter_FMD1(0);
+        break;
+
+        case 1000:
+            TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_128kHz);
+            GPIO_set_filter_FMD0(0);
+            GPIO_set_filter_FMD1(1);
+        break;
+
+        case 10000:
+            TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_1280kHz);
+            GPIO_set_filter_FMD0(1);
+            GPIO_set_filter_FMD1(1);
+        break;
+    }
+}
+
 void wave_generator_stop(void)
 {
-    DAC1_stop();
     TIM_timing_gen_stop();
+    DAC1_stop();
+    DAC1_set(DAC_MAX / 2);
 }
 
 void wave_generator_start(void)
