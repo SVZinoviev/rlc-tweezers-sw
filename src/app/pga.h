@@ -7,7 +7,8 @@ enum pga_gains {
     PGA_GAIN_1 = 0,
     PGA_GAIN_10,
     PGA_GAIN_100,
-    PGA_GAIN_1000
+    PGA_GAIN_1000,
+    PGA_GAIN_10000
 };
 
 enum pga_mux {
