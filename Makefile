@@ -22,7 +22,7 @@ TARGET = rlc-meter
 # debug build?
 DEBUG = 1
 # optimization
-OPT = -Og
+OPT = -O3
 
 
 #######################################
@@ -41,6 +41,8 @@ src/app/pga.c \
 src/app/adc.c \
 src/app/wave_generator.c \
 src/app/impedance_calc.c \
+src/app/console.c \
+src/app/measurement_thread.c \
 src/system/system_error.c \
 src/system/system_clock.c \
 src/system/system_stm32f3xx.c \
