@@ -4,12 +4,11 @@
 
 DAC_HandleTypeDef hdac1;
 DMA_HandleTypeDef hdma_dac1_ch1;
+static DAC_ChannelConfTypeDef sConfig = {0};
 
 /* DAC1 init function */
 void DAC1_Init(void)
 {
-    DAC_ChannelConfTypeDef sConfig = {0};
-
     /** DAC Initialization
      */
     hdac1.Instance = DAC1;
@@ -30,12 +29,30 @@ void DAC1_Init(void)
 
 void DAC1_start(uint32_t *dac_wave_array, uint32_t points_count)
 {
+    sConfig.DAC_Trigger = DAC_TRIGGER_T2_TRGO;
+    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_1) != HAL_OK)
+    {
+        error_handler();
+    }
+
     HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, dac_wave_array, points_count, DAC_ALIGN_12B_R);
 }
 
 void DAC1_stop(void)
 {
     HAL_DAC_Stop_DMA(&hdac1, DAC_CHANNEL_1);
+}
+
+void DAC1_set(uint16_t val)
+{
+    sConfig.DAC_Trigger = DAC_TRIGGER_SOFTWARE;
+    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_1) != HAL_OK)
+    {
+        error_handler();
+    }
+
+    HAL_DAC_SetValue(&hdac1, DAC_CHANNEL_1, DAC_ALIGN_12B_R, val & 0xFFF);
+    HAL_DAC_Start(&hdac1, DAC_CHANNEL_1);
 }
 
 void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
