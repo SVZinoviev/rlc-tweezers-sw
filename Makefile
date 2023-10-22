@@ -13,7 +13,7 @@ TARGET = rlc-meter
 # debug build?
 DEBUG = 1
 # optimization
-OPT = -O3
+OPT = -Og
 
 
 #######################################
@@ -46,17 +46,8 @@ src/drivers/spi.c \
 src/drivers/gpio.c \
 src/drivers/uart.c \
 src/drivers/ext_interrupts.c \
-src/os/CMSIS_RTOS_V2/cmsis_os1.c \
-src/os/CMSIS_RTOS_V2/cmsis_os2.c \
-src/os/portable/GCC/ARM_CM4F/port.c \
-src/os/portable/MemMang/heap_1.c \
-src/os/croutine.c \
-src/os/event_groups.c \
-src/os/list.c \
-src/os/queue.c \
-src/os/stream_buffer.c \
-src/os/tasks.c \
-src/os/timers.c \
+kaikki-framework/FreeRTOS-Kernel/portable/GCC/ARM_CM4F/port.c \
+kaikki-framework/FreeRTOS-Kernel/portable/MemMang/heap_1.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_cortex.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_tim.c \
@@ -138,9 +129,7 @@ C_INCLUDES +=  \
 -Isrc/drivers \
 -Isrc/mcu \
 -Isrc/os \
--Isrc/os/CMSIS_RTOS_V2 \
--Isrc/os/include \
--Isrc/os/portable/GCC/ARM_CM4F \
+-Ikaikki-framework/FreeRTOS-Kernel/portable/GCC/ARM_CM4F \
 -Isrc/mcu/CMSIS/Include \
 -Isrc/mcu/CMSIS/Device/ST/STM32F3xx/Include \
 -Isrc/mcu/STM32F3xx_HAL_Driver/Inc \

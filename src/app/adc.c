@@ -1,7 +1,6 @@
 #include "adc.h"
 #include "spi.h"
 #include "gpio.h"
-#include "cmsis_os.h"
 #include "ext_interrupts.h"
 
 #include "ic-drivers/ads127l11/ads127l11.h"

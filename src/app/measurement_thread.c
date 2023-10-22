@@ -8,16 +8,13 @@
 #include "wave_generator.h"
 #include "impedance_calc.h"
 #include "console.h"
-#include "cmsis_os.h"
+#include "FreeRTOS-Kernel/include/FreeRTOS.h"
+#include "FreeRTOS-Kernel/include/task.h"
 
 static void measurement_thread_func(void *argument);
 
-// Thread related
-static const osThreadAttr_t measurement_thread_attributes = {
-  .name = "MSRMT",
-  .stack_size = 256 * 4,
-  .priority = (osPriority_t) osPriorityNormal,
-};
+static StaticTask_t measurement_task_h;
+static StackType_t measurement_task_stack[ configMINIMAL_STACK_SIZE * 4 ];
 
 // Measurement calcs related
 // Samples per measurement
@@ -57,9 +54,10 @@ static uint16_t setpoint_freq = 100;
 #define U_MODULE_MIN 40000
 #define I_MODULE_MIN 40000
 
-void measurement_thread_start(void)
+void measurement_thread_create(void)
 {
-    osThreadNew(measurement_thread_func, NULL, &measurement_thread_attributes);
+    xTaskCreateStatic(measurement_thread_func, "MSRMT", configMINIMAL_STACK_SIZE * 4, NULL, 32, \
+                      measurement_task_stack, &measurement_task_h);
 }
 
 void measurement_thread_set_freq_Hz(uint16_t freq_Hz)
@@ -94,24 +92,6 @@ static void measurement_thread_func(void *arg)
     adc_init();
     adc_set_sampling_rate(ADC_SAMPLING_RATE_100kHz);
 
-    // wave_generator_start();
-    // while(1) {
-    //     osDelay(100);
-    //     wave_generator_stop();
-    //     wave_generator_set_frequency_Hz(100);
-    //     wave_generator_start();
-
-    //     osDelay(100);
-    //     wave_generator_stop();
-    //     wave_generator_set_frequency_Hz(1000);
-    //     wave_generator_start();
-
-    //     osDelay(100);
-    //     wave_generator_stop();
-    //     wave_generator_set_frequency_Hz(10000);
-    //     wave_generator_start();
-    // }
-
     while(1) {
         if(freq != setpoint_freq) {
             wave_generator_set_frequency_Hz(setpoint_freq);
@@ -124,7 +104,7 @@ static void measurement_thread_func(void *arg)
         // Measure U
         measure_u();
 
-        osDelay(10);
+        vTaskDelay(10);
 
         // Measure I
         pga_set_mux(PGA_MUX_I);
@@ -154,7 +134,7 @@ static void measurement_thread_func(void *arg)
         // Calc
         impedance_calc_params(freq, 1600, &iu_components, &imp_parameters);
 
-        console_log(LOG_HIGH_PRIO, "RANGE: %d ... Rs: %1.3E Cs: %1.3E Ls: %1.3E, Rp: %1.3E\n\r", range, imp_parameters.Rs, imp_parameters.Cs, imp_parameters.Ls, imp_parameters.Rp);
-        //console_log(LOG_HIGH_PRIO, "RANGE: %d\t |U|: %1.4E\t |I|: %1.4E\n\r", range, U_module, I_module);
+        //console_log(LOG_HIGH_PRIO, "RANGE: %d ... Rs: %1.3E Cs: %1.3E Ls: %1.3E, Rp: %1.3E\n\r", range, imp_parameters.Rs, imp_parameters.Cs, imp_parameters.Ls, imp_parameters.Rp);
+        console_log(LOG_HIGH_PRIO, "RANGE: %d\t |U|: %1.4E\t |I|: %1.4E\n\r", range, U_module, I_module);
     }
 }

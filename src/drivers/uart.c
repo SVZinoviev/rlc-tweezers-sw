@@ -36,7 +36,7 @@ int USART2_tx(char *p_buffer, size_t len)
 
     if (HAL_UART_Transmit_IT(&huart2, (uint8_t *)p_buffer, len) == HAL_OK)
     {
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(portMAX_DELAY));
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     }
 
     return ret;
