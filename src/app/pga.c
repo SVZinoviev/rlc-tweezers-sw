@@ -1,5 +1,5 @@
 #include "pga.h"
-#include "adg714.h"
+#include "ic-drivers/adg714/adg714.h"
 #include "gpio.h"
 #include "spi.h"
 

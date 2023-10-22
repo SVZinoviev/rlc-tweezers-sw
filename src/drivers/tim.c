@@ -101,10 +101,10 @@ void TIM_timing_gen_set_frequency(enum timing_gen_freq freq)
     htim2.Instance->ARR = period;
     htim2.Instance->CNT = 0;
     htim2.Instance->CCR1 = period / 2; // For the filter
-    htim4.Instance->CCR1 = (8000 / period) + 4;
+    htim4.Instance->CCR1 = (16000 / period) + 4;
 
-    htim4.Instance->CR1 |= TIM_CR1_CEN;
-    htim2.Instance->CR1 |= TIM_CR1_CEN;
+    // htim4.Instance->CR1 |= TIM_CR1_CEN;
+    // htim2.Instance->CR1 |= TIM_CR1_CEN;
 }
 
 void TIM_timing_gen_stop(void)

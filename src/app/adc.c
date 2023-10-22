@@ -4,7 +4,7 @@
 #include "cmsis_os.h"
 #include "ext_interrupts.h"
 
-#include "ads127l11.h"
+#include "ic-drivers/ads127l11/ads127l11.h"
 #include "stm32f3xx_it.h"
 #include "FreeRTOS.h"
 #include "task.h"
