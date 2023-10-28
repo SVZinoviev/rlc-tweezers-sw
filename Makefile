@@ -1,5 +1,5 @@
 # modules
--include kaikki-framework/kaikki.mk
+#-include kaikki-framework/kaikki.mk
 
 ######################################
 # target
@@ -21,6 +21,13 @@ OPT = -Og
 #######################################
 # Build path
 BUILD_DIR = build
+KFW_BUILD_DIR = kfw
+
+BUILD_DIR_PATH = $(PWD)/$(BUILD_DIR)
+KFW_BUILD_DIR_PATH = $(BUILD_DIR_PATH)/$(KFW_BUILD_DIR)
+
+export BUILD_DIR_PATH
+export KFW_BUILD_DIR_PATH
 
 ######################################
 # source
@@ -46,8 +53,6 @@ src/drivers/spi.c \
 src/drivers/gpio.c \
 src/drivers/uart.c \
 src/drivers/ext_interrupts.c \
-kaikki-framework/FreeRTOS-Kernel/portable/GCC/ARM_CM4F/port.c \
-kaikki-framework/FreeRTOS-Kernel/portable/MemMang/heap_1.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_cortex.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_tim.c \
@@ -93,7 +98,9 @@ SZ = $(PREFIX)size
 endif
 HEX = $(CP) -O ihex
 BIN = $(CP) -O binary -S
- 
+
+export CC
+
 #######################################
 # CFLAGS
 #######################################
@@ -129,11 +136,30 @@ C_INCLUDES +=  \
 -Isrc/drivers \
 -Isrc/mcu \
 -Isrc/os \
--Ikaikki-framework/FreeRTOS-Kernel/portable/GCC/ARM_CM4F \
+-Ikaikki-framework \
+-Ikaikki-framework/free-rtos \
+-Ikaikki-framework/free-rtos/FreeRTOS-Kernel/include \
+-Ikaikki-framework/free-rtos/FreeRTOS-Kernel/portable/GCC/ARM_CM4F \
 -Isrc/mcu/CMSIS/Include \
 -Isrc/mcu/CMSIS/Device/ST/STM32F3xx/Include \
 -Isrc/mcu/STM32F3xx_HAL_Driver/Inc \
 -Isrc/mcu/STM32F3xx_HAL_Driver/Inc/Legacy
+
+# MODULES RELATED
+FREE_RTOS_PORT = ARM_CM4F
+FREE_RTOS_CONFIG_PATH = $(PWD)/src/os
+FREE_RTOS_HEAP_MODEL = heap_1
+export FREE_RTOS_PORT
+export FREE_RTOS_CONFIG_PATH
+export FREE_RTOS_HEAP_MODEL
+
+modules += \
+kaikki-framework/program-modules/lists \
+kaikki-framework/program-modules/soft-timers \
+kaikki-framework/ic-drivers/ads127l11 \
+kaikki-framework/ic-drivers/adg714 \
+kaikki-framework/free-rtos \
+kaikki-framework/program-modules/ipc
 
 
 # compile gcc flags
@@ -147,8 +173,8 @@ endif
 
 
 # Generate dependency information
-CFLAGS += -MMD -MP -MF"$(@:%.o=%.d)"
 
+export CFLAGS
 
 #######################################
 # LDFLAGS
@@ -175,14 +201,17 @@ vpath %.c $(sort $(dir $(C_SOURCES)))
 OBJECTS += $(addprefix $(BUILD_DIR)/,$(notdir $(ASM_SOURCES:.s=.o)))
 vpath %.s $(sort $(dir $(ASM_SOURCES)))
 
-$(BUILD_DIR)/%.o: %.c Makefile | $(BUILD_DIR) 
-	$(CC) -c $(CFLAGS) -Wa,-a,-ad,-alms=$(BUILD_DIR)/$(notdir $(<:.c=.lst)) $< -o $@
+$(BUILD_DIR)/%.o: %.c Makefile | $(BUILD_DIR)
+	$(CC) -c $(CFLAGS) -MMD -MP -MF"$(@:%.o=%.d)" -Wa,-a,-ad,-alms=$(BUILD_DIR)/$(notdir $(<:.c=.lst)) $< -o $@
+
+$(modules): $(KFW_BUILD_DIR)
+	$(MAKE) --directory=$@
 
 $(BUILD_DIR)/%.o: %.s Makefile | $(BUILD_DIR)
-	$(AS) -c $(CFLAGS) $< -o $@
+	$(AS) -c $(CFLAGS) -MMD -MP -MF"$(@:%.o=%.d)" $< -o $@
 
-$(BUILD_DIR)/$(TARGET).elf: $(OBJECTS) Makefile
-	$(CC) $(OBJECTS) $(LDFLAGS) -o $@
+$(BUILD_DIR)/$(TARGET).elf: $(OBJECTS) Makefile $(modules)
+	$(CC) $(OBJECTS) $(wildcard build/kfw/*.o) $(LDFLAGS) -o $@
 	$(SZ) $@
 
 $(BUILD_DIR)/%.hex: $(BUILD_DIR)/%.elf | $(BUILD_DIR)
@@ -191,8 +220,11 @@ $(BUILD_DIR)/%.hex: $(BUILD_DIR)/%.elf | $(BUILD_DIR)
 $(BUILD_DIR)/%.bin: $(BUILD_DIR)/%.elf | $(BUILD_DIR)
 	$(BIN) $< $@	
 	
+$(KFW_BUILD_DIR): $(BUILD_DIR)
+	mkdir -p $(BUILD_DIR)/$@
+
 $(BUILD_DIR):
-	mkdir $@		
+	mkdir $@	
 
 #######################################
 # clean up
