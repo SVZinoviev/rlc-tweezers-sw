@@ -1,14 +1,10 @@
-#ifndef _CONSOLE_H_
-#define _CONSOLE_H_
+#pragma once
 
-#define LOG_PRIORITY LOG_HIGH_PRIO
+#include "program-modules/logger/logger_base.h"
+#include <stddef.h>
+#include <stdbool.h>
 
-enum console_log_priority {
-    LOG_HIGH_PRIO,
-    LOG_MIDDLE_PRIO,
-    LOG_LOW_PRIORITY
-};
-
-void console_log(enum console_log_priority prio, char *fmt, ...);
-
-#endif
+int console_logger_init(void);
+void console_logger_enable_log(bool enable);
+void console_logger_message(int lvl, const char *module_name, const char *fmt, ...);
+void console_logger_hexdump(int lvl, const char *module_name, void *p, size_t len);

@@ -1,24 +1,37 @@
 #include "console.h"
+#include "FreeRTOS.h"
+#include "semphr.h"
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include "uart.h"
 
-#define BUFFER_LENGTH 200
+static struct log_interface_s logger;
+static SemaphoreHandle_t mutex = NULL;
 
-static char buffer[BUFFER_LENGTH];
-
-void console_log(enum console_log_priority prio, char *fmt, ...)
+int console_logger_init(void)
 {
-    va_list ptr;
+    int ret = -1;
 
-    if(prio >= LOG_PRIORITY)
-    {
-        va_start(ptr, fmt);
+    logger.push_string = USART2_tx;
 
-        vsnprintf(buffer, BUFFER_LENGTH, fmt, ptr);
-        USART2_tx(buffer, strlen(buffer));
+    mutex = xSemaphoreCreateMutex();
 
-        va_end(ptr);
+    if(mutex != NULL) {
+        log_init(&logger, LOG_LVL_LOW);
+        ret = 0;
     }
+
+    return ret;
+}
+
+void console_logger_message(int lvl, const char *module_name, const char *fmt, ...)
+{
+    va_list list;
+
+    xSemaphoreTake(mutex, portMAX_DELAY);
+    va_start(list, fmt);
+    log_va_message(lvl, module_name, fmt, list);
+    va_end(list);
+    xSemaphoreGive(mutex);
 }
