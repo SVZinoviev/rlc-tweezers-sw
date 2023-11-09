@@ -8,8 +8,12 @@
 #include "wave_generator.h"
 #include "impedance_calc.h"
 #include "console.h"
-#include "FreeRTOS-Kernel/include/FreeRTOS.h"
-#include "FreeRTOS-Kernel/include/task.h"
+
+#include "program-modules/ipc/topics.h"
+
+#include "FreeRTOS.h"
+#include "task.h"
+
 
 static void measurement_thread_func(void *argument);
 
@@ -20,15 +24,15 @@ static StackType_t measurement_task_stack[ configMINIMAL_STACK_SIZE * 4 ];
 // Samples per measurement
 #define ELEMENTS 1000
 
-uint8_t raw_data_i[3 * ELEMENTS];
-uint8_t raw_data_u[3 * ELEMENTS];
+static uint8_t raw_data_i[3 * ELEMENTS];
+static uint8_t raw_data_u[3 * ELEMENTS];
 
 
 float Vch_phase = 0;
 float Ich_phase = 0;
 
-struct impedance_params imp_parameters;
-struct complex_components iu_components;
+static struct measurement_result_topic_s topic_descr;
+static struct complex_components iu_components;
 
 struct range_Kx {
     float Ku;
@@ -48,7 +52,7 @@ static struct range_Kx ranges[] = {
     {.Ku = 0.001, .Gu = PGA_GAIN_1000, .Ki = 1, .Gi = PGA_GAIN_1}};
 #define RANGE_MAX (sizeof(ranges) / sizeof(struct range_Kx))
 
-static uint8_t range = 0;
+static uint8_t range = 3;
 static uint16_t freq = 0;
 static uint16_t setpoint_freq = 100; 
 #define U_MODULE_MIN 40000
@@ -56,7 +60,7 @@ static uint16_t setpoint_freq = 100;
 
 void measurement_thread_create(void)
 {
-    xTaskCreateStatic(measurement_thread_func, "MSRMT", configMINIMAL_STACK_SIZE * 4, NULL, 32, \
+    xTaskCreateStatic(measurement_thread_func, "MSRMT", configMINIMAL_STACK_SIZE * 4, NULL, configMAX_PRIORITIES - 1, \
                       measurement_task_stack, &measurement_task_h);
 }
 
@@ -132,9 +136,14 @@ static void measurement_thread_func(void *arg)
         // }
 
         // Calc
-        impedance_calc_params(freq, 1600, &iu_components, &imp_parameters);
+        impedance_calc_params(freq, 1600, &iu_components, &topic_descr.data);
+
+        struct topic_message_s msg;
+        msg.len = sizeof(topic_descr.data);
+        msg.p_data = (void *)&topic_descr.data;
+        topics_publish(MEASUREMENT_TOPIC_RESULT_NAME, &msg);
 
         //console_log(LOG_HIGH_PRIO, "RANGE: %d ... Rs: %1.3E Cs: %1.3E Ls: %1.3E, Rp: %1.3E\n\r", range, imp_parameters.Rs, imp_parameters.Cs, imp_parameters.Ls, imp_parameters.Rp);
-        console_log(LOG_HIGH_PRIO, "RANGE: %d\t |U|: %1.4E\t |I|: %1.4E\n\r", range, U_module, I_module);
+        console_logger_message(LOG_LVL_CRITICAL, "MEAS", "RANGE: %d\t |U|: %1.4E\t |I|: %1.4E", range, U_module, I_module);
     }
 }

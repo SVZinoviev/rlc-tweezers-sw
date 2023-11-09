@@ -6,10 +6,17 @@
 #include "gpio.h"
 #include "ext_interrupts.h"
 #include "uart.h"
-#include "FreeRTOS-Kernel/include/FreeRTOS.h"
-#include "FreeRTOS-Kernel/include/task.h"
+#include "i2c.h"
+#include "free-rtos/FreeRTOS-Kernel/include/FreeRTOS.h"
+#include "free-rtos/FreeRTOS-Kernel/include/task.h"
 #include "console.h"
 #include "measurement_thread.h"
+#include "display_thread.h"
+
+#include "program-modules/ipc/topics.h"
+#include "measurement_thread_topics.h"
+
+static struct topic_s meas_topic;
 
 int main(void)
 {
@@ -33,10 +40,20 @@ int main(void)
 
     USART2_init();
 
+    I2C1_init();
+
     ext_interrupts_init();
+
+    // Init topics IPC
+    topics_init();
+
+    topics_register(MEASUREMENT_TOPIC_RESULT_NAME, &meas_topic);
+
+    console_logger_init();
 
     // Init threads
     measurement_thread_create();
+    display_thread_create();
 
     vTaskStartScheduler();
 
