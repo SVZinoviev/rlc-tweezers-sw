@@ -41,6 +41,7 @@ src/app/wave_generator.c \
 src/app/impedance_calc.c \
 src/app/console.c \
 src/app/measurement_thread.c \
+src/app/display_thread.c \
 src/system/system_error.c \
 src/system/system_clock.c \
 src/system/system_stm32f3xx.c \
@@ -159,10 +160,12 @@ export FREE_RTOS_HEAP_MODEL
 modules += \
 kaikki-framework/program-modules/lists \
 kaikki-framework/program-modules/soft-timers \
+kaikki-framework/program-modules/logger \
 kaikki-framework/ic-drivers/ads127l11 \
 kaikki-framework/ic-drivers/adg714 \
 kaikki-framework/free-rtos \
-kaikki-framework/program-modules/ipc
+kaikki-framework/program-modules/ipc \
+kaikki-framework/ic-drivers/ch1116
 
 
 # compile gcc flags
@@ -213,7 +216,7 @@ $(modules): $(KFW_BUILD_DIR)
 $(BUILD_DIR)/%.o: %.s Makefile | $(BUILD_DIR)
 	$(AS) -c $(CFLAGS) -MMD -MP -MF"$(@:%.o=%.d)" $< -o $@
 
-$(BUILD_DIR)/$(TARGET).elf: $(OBJECTS) Makefile $(modules)
+$(BUILD_DIR)/$(TARGET).elf: $(OBJECTS) Makefile $(modules) $(KFW_BUILD_DIR)
 	$(CC) $(OBJECTS) $(wildcard build/kfw/*.o) $(LDFLAGS) -o $@
 	$(SZ) $@
 
