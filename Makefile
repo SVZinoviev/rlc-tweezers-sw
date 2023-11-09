@@ -52,6 +52,7 @@ src/drivers/dac.c \
 src/drivers/spi.c \
 src/drivers/gpio.c \
 src/drivers/uart.c \
+src/drivers/i2c.c \
 src/drivers/ext_interrupts.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_cortex.c \
@@ -71,7 +72,9 @@ src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_spi.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_spi_ex.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_exti.c \
 src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_uart.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_uart_ex.c
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_uart_ex.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_i2c.c \
+src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_i2c_ex.c
 
 
 # ASM sources
