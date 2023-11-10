@@ -3,5 +3,6 @@
 
 void USART2_init(void);
 int USART2_tx(char *p_buffer, size_t len);
+int USART2_rx_byte(char *ch);
 
 #endif

@@ -5,10 +5,14 @@
 
 #include "FreeRTOS.h"
 #include "task.h"
+#include "queue.h"
+#include "semphr.h"
 
 
 UART_HandleTypeDef huart2;
-static TaskHandle_t uart2_task_to_notify = NULL;
+static TaskHandle_t uart2_tx_task_to_notify = NULL;
+static TaskHandle_t uart2_rx_task_to_notify = NULL;
+static xSemaphoreHandle uart2_mutex;
 
 void USART2_init(void)
 {
@@ -26,20 +30,65 @@ void USART2_init(void)
     {
         error_handler();
     }
+
+    uart2_mutex = xSemaphoreCreateMutex();
+
+    if(uart2_mutex == NULL) {
+        error_handler();
+    }
 }
 
 int USART2_tx(char *p_buffer, size_t len)
 {
-    int ret = 0;
+    int ret = -1;
 
-    uart2_task_to_notify = xTaskGetCurrentTaskHandle();
+    xSemaphoreTake(uart2_mutex, portMAX_DELAY);
+
+    uart2_tx_task_to_notify = xTaskGetCurrentTaskHandle();
 
     if (HAL_UART_Transmit_IT(&huart2, (uint8_t *)p_buffer, len) == HAL_OK)
     {
+        ret = 0;
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
     }
 
+    xSemaphoreGive(uart2_mutex);
+
     return ret;
+}
+
+static char uart2_rx_buffer;
+int USART2_rx_byte(char *ch)
+{
+    int ret = -1;
+
+    xSemaphoreTake(uart2_mutex, portMAX_DELAY);
+
+    uart2_rx_task_to_notify = xTaskGetCurrentTaskHandle();
+
+    if(HAL_UART_Receive_IT(&huart2, (uint8_t *)&uart2_rx_buffer, 1) == HAL_OK) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        *ch = uart2_rx_buffer;
+        ret = 0;
+    }
+
+    xSemaphoreGive(uart2_mutex);
+
+    return ret;
+}
+
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+    BaseType_t higher_prio_task_woken = pdFALSE;
+
+    if(huart == &huart2) {
+        vTaskNotifyGiveFromISR( uart2_rx_task_to_notify,
+                                &higher_prio_task_woken );
+
+        uart2_rx_task_to_notify = NULL;
+        portYIELD_FROM_ISR(higher_prio_task_woken);
+    }
 }
 
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
@@ -48,10 +97,10 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 
     if (huart == &huart2)
     {
-        vTaskNotifyGiveFromISR( uart2_task_to_notify,
+        vTaskNotifyGiveFromISR( uart2_tx_task_to_notify,
                                 &higher_prio_task_woken );
 
-        uart2_task_to_notify = NULL;
+        uart2_tx_task_to_notify = NULL;
         portYIELD_FROM_ISR(higher_prio_task_woken);
     }
 }
