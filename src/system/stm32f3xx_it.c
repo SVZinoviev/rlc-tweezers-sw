@@ -109,12 +109,6 @@ void DMA2_Channel3_IRQHandler()
     HAL_DMA_IRQHandler(&hdma_dac1_ch1);
 }
 
-extern UART_HandleTypeDef huart2;
-void USART2_IRQHandler(void)
-{
-    HAL_UART_IRQHandler(&huart2);
-}
-
 extern I2C_HandleTypeDef hi2c1;
 void I2C1_EV_IRQHandler(void)
 {

@@ -1,4 +1,5 @@
 #include "stm32f3xx_hal.h"
+#include "stm32f3xx.h"
 
 #include "uart.h"
 #include "system_error.h"
@@ -11,8 +12,10 @@
 
 UART_HandleTypeDef huart2;
 static TaskHandle_t uart2_tx_task_to_notify = NULL;
-static TaskHandle_t uart2_rx_task_to_notify = NULL;
 static xSemaphoreHandle uart2_mutex;
+static xSemaphoreHandle uart2_rx_mutex;
+
+static QueueHandle_t usart2_rx_queue = NULL;
 
 void USART2_init(void)
 {
@@ -32,10 +35,16 @@ void USART2_init(void)
     }
 
     uart2_mutex = xSemaphoreCreateMutex();
+    uart2_rx_mutex = xSemaphoreCreateMutex();
+    usart2_rx_queue = xQueueCreate(100, 1);
 
-    if(uart2_mutex == NULL) {
+    if(uart2_mutex == NULL &&
+        uart2_rx_mutex == NULL &&
+        usart2_rx_queue == NULL) {
         error_handler();
     }
+
+    ATOMIC_SET_BIT(huart2.Instance->CR1, USART_CR1_RXNEIE);
 }
 
 int USART2_tx(char *p_buffer, size_t len)
@@ -57,38 +66,37 @@ int USART2_tx(char *p_buffer, size_t len)
     return ret;
 }
 
-static char uart2_rx_buffer;
 int USART2_rx_byte(char *ch)
 {
     int ret = -1;
-
-    xSemaphoreTake(uart2_mutex, portMAX_DELAY);
-
-    uart2_rx_task_to_notify = xTaskGetCurrentTaskHandle();
-
-    if(HAL_UART_Receive_IT(&huart2, (uint8_t *)&uart2_rx_buffer, 1) == HAL_OK) {
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        *ch = uart2_rx_buffer;
+    
+    if(xQueueReceive(usart2_rx_queue, ch, 100) == pdPASS) {
         ret = 0;
     }
-
-    xSemaphoreGive(uart2_mutex);
 
     return ret;
 }
 
-
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+extern UART_HandleTypeDef huart2;
+void USART2_IRQHandler(void)
 {
+    uint32_t SR = huart2.Instance->ISR;
     BaseType_t higher_prio_task_woken = pdFALSE;
+    uint16_t data;
 
-    if(huart == &huart2) {
-        vTaskNotifyGiveFromISR( uart2_rx_task_to_notify,
-                                &higher_prio_task_woken );
+    if(SR & USART_ISR_RXNE){
+        data = huart2.Instance->RDR;
 
-        uart2_rx_task_to_notify = NULL;
-        portYIELD_FROM_ISR(higher_prio_task_woken);
+        if(usart2_rx_queue != NULL) {
+            xQueueSendFromISR(usart2_rx_queue, &data, &higher_prio_task_woken);
+
+            if(higher_prio_task_woken) {
+                portYIELD_FROM_ISR(higher_prio_task_woken);
+            }
+        }
     }
+
+    HAL_UART_IRQHandler(&huart2);
 }
 
 void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
