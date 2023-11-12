@@ -9,7 +9,12 @@
 #define MEASUREMENT_TOPIC_RESULT_NAME "MEAS_RES"
 #define MEASUREMENT_TOPIC_RESULT_SIZE STRUCT_MEMBER_SIZE(measurement_result_topic_s, data)
 struct measurement_result_topic_s {
-    struct impedance_params data;
+    struct {
+        struct impedance_params imp_params;
+        struct {
+            uint32_t freq;
+        } measurement_params;
+    }data;
 };
 
 // Measurement control topic for commands
@@ -34,7 +39,7 @@ struct measurement_result_topic_s {
 #define MEAS_CMD_CODE_RANGE_AUTO    0x00000800
 
 #define MEASUREMENT_TOPIC_CMD_SIZE STRUCT_MEMBER_SIZE(measurement_control_topic_s, data)
-struct measurement_control_topic_s {
+struct measurement_cmd_topic_s {
     struct {
         uint32_t cmd_code;
     } data;

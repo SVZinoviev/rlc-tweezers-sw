@@ -17,6 +17,7 @@
 #include "measurement_thread_topics.h"
 
 static struct topic_s meas_topic;
+static struct topic_s meas_cmd_topic;
 
 int main(void)
 {
@@ -47,9 +48,11 @@ int main(void)
     // Init topics IPC
     topics_init();
 
-    topics_register(MEASUREMENT_TOPIC_RESULT_NAME, &meas_topic);
+    // Console
+    console_init();
 
-    console_logger_init();
+    topics_register(MEASUREMENT_TOPIC_RESULT_NAME, &meas_topic);
+    topics_register(MEASUREMENT_TOPIC_CMD_NAME, &meas_cmd_topic);
 
     // Init threads
     measurement_thread_create();
@@ -61,6 +64,7 @@ int main(void)
 
     return 0;
 }
+
 
 /* External Idle and Timer task static memory allocation functions */
 extern void vApplicationGetIdleTaskMemory  (StaticTask_t **ppxIdleTaskTCBBuffer,  StackType_t **ppxIdleTaskStackBuffer,  uint32_t *pulIdleTaskStackSize);

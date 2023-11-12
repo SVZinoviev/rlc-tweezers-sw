@@ -79,17 +79,17 @@ static void display_thread_func(void *argument)
     while(1) {
         xQueueReceive(measurement_result_queue, &topic_descr.data, portMAX_DELAY);
         
-        snprintf(str, 19, "Cs % 0.3E   ", topic_descr.data.Cs);
-        ch1116_draw_string(ch1116, 10, 0, str, 16, 1);
+        snprintf(str, 19, "Cs % 0.3E", topic_descr.data.imp_params.Cs);
+        ch1116_draw_string(ch1116, 4, 1, str, 16, 1);
         
-        snprintf(str, 19, "Rs % 0.3E", topic_descr.data.Rs);
-        ch1116_draw_string(ch1116, 10, 16, str, 12, 1);
+        snprintf(str, 19, "Rs % 0.3E", topic_descr.data.imp_params.Rs);
+        ch1116_draw_string(ch1116, 4, 16, str, 12, 1);
 
-        snprintf(str, 19, "Ls % 0.3E", topic_descr.data.Ls);
-        ch1116_draw_string(ch1116, 10, 28, str, 12, 1);
+        snprintf(str, 19, "Ls % 0.3E", topic_descr.data.imp_params.Ls);
+        ch1116_draw_string(ch1116, 4, 28, str, 12, 1);
 
-        snprintf(str, 19, "F - %s", "1k");
-        ch1116_draw_string(ch1116, 10, 40, str, 12, 1);
+        snprintf(str, 19, "F - %5lu", topic_descr.data.measurement_params.freq);
+        ch1116_draw_string(ch1116, 4, 40, str, 12, 1);
 
         ch1116_refresh_gram(ch1116);
         cnt++;

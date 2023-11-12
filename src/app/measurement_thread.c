@@ -16,6 +16,7 @@
 
 
 static void measurement_thread_func(void *argument);
+static void on_cmd_data_cb(struct topic_message_s *msg);
 
 static StaticTask_t measurement_task_h;
 static StackType_t measurement_task_stack[ configMINIMAL_STACK_SIZE * 4 ];
@@ -33,6 +34,7 @@ float Ich_phase = 0;
 
 static struct measurement_result_topic_s topic_descr;
 static struct complex_components iu_components;
+static struct topic_subs_s cmd_topic;
 
 struct range_Kx {
     float Ku;
@@ -96,6 +98,8 @@ static void measurement_thread_func(void *arg)
     adc_init();
     adc_set_sampling_rate(ADC_SAMPLING_RATE_100kHz);
 
+    topics_subscribe(MEASUREMENT_TOPIC_CMD_NAME, &cmd_topic, on_cmd_data_cb);
+
     while(1) {
         if(freq != setpoint_freq) {
             wave_generator_set_frequency_Hz(setpoint_freq);
@@ -136,7 +140,9 @@ static void measurement_thread_func(void *arg)
         // }
 
         // Calc
-        impedance_calc_params(freq, 1600, &iu_components, &topic_descr.data);
+        impedance_calc_params(freq, 1600, &iu_components, &topic_descr.data.imp_params);
+
+        topic_descr.data.measurement_params.freq = freq;
 
         struct topic_message_s msg;
         msg.len = sizeof(topic_descr.data);
@@ -144,6 +150,26 @@ static void measurement_thread_func(void *arg)
         topics_publish(MEASUREMENT_TOPIC_RESULT_NAME, &msg);
 
         //console_log(LOG_HIGH_PRIO, "RANGE: %d ... Rs: %1.3E Cs: %1.3E Ls: %1.3E, Rp: %1.3E\n\r", range, imp_parameters.Rs, imp_parameters.Cs, imp_parameters.Ls, imp_parameters.Rp);
-        console_logger_message(LOG_LVL_CRITICAL, "MEAS", "RANGE: %d\t |U|: %1.4E\t |I|: %1.4E", range, U_module, I_module);
+        console_logger_message(LOG_LVL_LOW, "MEAS", "RANGE: %d\t |U|: %1.4E\t |I|: %1.4E", range, U_module, I_module);
+    }
+}
+
+static void on_cmd_data_cb(struct topic_message_s *msg)
+{
+    switch (*(uint32_t *)msg->p_data)
+    {
+    case MEAS_CMD_CODE_FREQ100:
+        setpoint_freq = 100;
+        break;
+    case MEAS_CMD_CODE_FREQ1k:
+        setpoint_freq = 1000;
+        break;
+
+    case MEAS_CMD_CODE_FREQ10k:
+        setpoint_freq = 10000;
+        break;
+
+    default:
+        break;
     }
 }

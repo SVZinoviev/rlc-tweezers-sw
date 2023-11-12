@@ -165,7 +165,8 @@ kaikki-framework/ic-drivers/ads127l11 \
 kaikki-framework/ic-drivers/adg714 \
 kaikki-framework/free-rtos \
 kaikki-framework/program-modules/ipc \
-kaikki-framework/ic-drivers/ch1116
+kaikki-framework/ic-drivers/ch1116 \
+kaikki-framework/program-modules/shell
 
 
 # compile gcc flags
