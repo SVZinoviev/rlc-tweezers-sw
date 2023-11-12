@@ -13,8 +13,6 @@
 UART_HandleTypeDef huart2;
 static TaskHandle_t uart2_tx_task_to_notify = NULL;
 static xSemaphoreHandle uart2_mutex;
-static xSemaphoreHandle uart2_rx_mutex;
-
 static QueueHandle_t usart2_rx_queue = NULL;
 
 void USART2_init(void)
@@ -27,7 +25,7 @@ void USART2_init(void)
     huart2.Init.Mode = UART_MODE_TX_RX;
     huart2.Init.HwFlowCtl = UART_HWCONTROL_NONE;
     huart2.Init.OverSampling = UART_OVERSAMPLING_16;
-    huart2.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_DISABLE;
+    huart2.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_ENABLE;
     huart2.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
     if (HAL_UART_Init(&huart2) != HAL_OK)
     {
@@ -35,11 +33,9 @@ void USART2_init(void)
     }
 
     uart2_mutex = xSemaphoreCreateMutex();
-    uart2_rx_mutex = xSemaphoreCreateMutex();
     usart2_rx_queue = xQueueCreate(100, 1);
 
     if(uart2_mutex == NULL &&
-        uart2_rx_mutex == NULL &&
         usart2_rx_queue == NULL) {
         error_handler();
     }
@@ -47,7 +43,7 @@ void USART2_init(void)
     ATOMIC_SET_BIT(huart2.Instance->CR1, USART_CR1_RXNEIE);
 }
 
-int USART2_tx(char *p_buffer, size_t len)
+int USART2_tx(const char *p_buffer, size_t len)
 {
     int ret = -1;
 
@@ -69,7 +65,7 @@ int USART2_tx(char *p_buffer, size_t len)
 int USART2_rx_byte(char *ch)
 {
     int ret = -1;
-    
+
     if(xQueueReceive(usart2_rx_queue, ch, 100) == pdPASS) {
         ret = 0;
     }
@@ -83,6 +79,18 @@ void USART2_IRQHandler(void)
     uint32_t SR = huart2.Instance->ISR;
     BaseType_t higher_prio_task_woken = pdFALSE;
     uint16_t data;
+
+    if(SR & USART_ISR_FE) {
+        huart2.Instance->ICR = USART_ICR_FECF;
+    }
+
+    if(SR & USART_ISR_PE) {
+        huart2.Instance->ICR = USART_ICR_PECF;
+    }
+
+    if(SR & USART_ISR_NE) {
+        huart2.Instance->ICR = USART_ICR_NCF;
+    }
 
     if(SR & USART_ISR_RXNE){
         data = huart2.Instance->RDR;
@@ -128,7 +136,7 @@ void HAL_UART_MspInit(UART_HandleTypeDef *uartHandle)
         */
         GPIO_InitStruct.Pin = GPIO_PIN_3 | GPIO_PIN_4;
         GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
+        GPIO_InitStruct.Pull = GPIO_PULLUP;
         GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
         GPIO_InitStruct.Alternate = GPIO_AF7_USART2;
         HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
