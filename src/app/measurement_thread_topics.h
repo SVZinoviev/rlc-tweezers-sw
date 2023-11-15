@@ -13,6 +13,7 @@ struct measurement_result_topic_s {
         struct impedance_params imp_params;
         struct {
             uint32_t freq;
+            uint8_t range;
         } measurement_params;
     }data;
 };
@@ -29,6 +30,7 @@ struct measurement_result_topic_s {
 #define MEAS_CMD_CODE_FILTER_B      0x00000020
 #define MEAS_CMD_CODE_FILTER_C      0x00000030
 
+#define MEAS_CMD_BIT_POS            8
 #define MEAS_CMD_CODE_RANGE_1       0x00000100
 #define MEAS_CMD_CODE_RANGE_2       0x00000200
 #define MEAS_CMD_CODE_RANGE_3       0x00000300
@@ -38,7 +40,7 @@ struct measurement_result_topic_s {
 #define MEAS_CMD_CODE_RANGE_7       0x00000700
 #define MEAS_CMD_CODE_RANGE_AUTO    0x00000800
 
-#define MEASUREMENT_TOPIC_CMD_SIZE STRUCT_MEMBER_SIZE(measurement_control_topic_s, data)
+#define MEASUREMENT_TOPIC_CMD_SIZE STRUCT_MEMBER_SIZE(measurement_cmd_topic_s, data)
 struct measurement_cmd_topic_s {
     struct {
         uint32_t cmd_code;
