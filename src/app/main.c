@@ -15,9 +15,11 @@
 
 #include "program-modules/ipc/topics.h"
 #include "measurement_thread_topics.h"
+#include "display_thread_topics.h"
 
 static struct topic_s meas_topic;
 static struct topic_s meas_cmd_topic;
+static struct topic_s display_cmd_topic;
 
 int main(void)
 {
@@ -51,10 +53,12 @@ int main(void)
     // Console
     console_init();
 
+    // Init threads topics
     topics_register(MEASUREMENT_TOPIC_RESULT_NAME, &meas_topic);
     topics_register(MEASUREMENT_TOPIC_CMD_NAME, &meas_cmd_topic);
+    topics_register(DISP_CMD_TOPIC_NAME, &display_cmd_topic);
 
-    // Init threads
+    //Init threads
     measurement_thread_create();
     display_thread_create();
 
