@@ -102,7 +102,7 @@ void impedance_calc_params(float freq_Hz, float Rr, struct complex_components *c
     // Series mode
     params->Ls = X / PI2F;
     params->Cs = -1 / (PI2F * X);
-    params->D = params->Rs / X;
+    params->D = -params->Rs / X;
     params->Q = X / params->Rs;
 
     // Parallel mode
