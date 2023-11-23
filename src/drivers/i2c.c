@@ -5,7 +5,7 @@
 #include "semphr.h"
 
 #define I2C_MUTEX_BLOCKING_TICKS portMAX_DELAY
-#define I2C_TRANSACT_BLOCKING_TICKS portMAX_DELAY
+#define I2C_TRANSACT_BLOCKING_TICKS 100
 
 I2C_HandleTypeDef hi2c1;
 SemaphoreHandle_t mtx = NULL;
@@ -19,7 +19,7 @@ void I2C1_init(void)
     }
 
     hi2c1.Instance = I2C1;
-    hi2c1.Init.Timing = 0x0010020A;
+    hi2c1.Init.Timing =0x0010020A;
     hi2c1.Init.OwnAddress1 = 0;
     hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
     hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
@@ -46,24 +46,36 @@ int I2C1_mem256_write(uint8_t bus_addr_7bit, uint8_t mem_addr, uint8_t *p_data, 
     int ret = -1;
 
     if( xSemaphoreTake(mtx, I2C_MUTEX_BLOCKING_TICKS ) != pdPASS) {
-        goto exit;
+        return ret;
     }
 
     i2c1_task_to_notify = xTaskGetCurrentTaskHandle();
 
     if( HAL_I2C_Mem_Write_IT(&hi2c1, bus_addr_7bit, mem_addr, I2C_MEMADD_SIZE_8BIT, p_data, len) == HAL_OK &&
-        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(I2C_TRANSACT_BLOCKING_TICKS)) != 0 ) {
-        ret = 0;
+        ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(I2C_TRANSACT_BLOCKING_TICKS)) == pdPASS &&
+        hi2c1.ErrorCode == HAL_I2C_ERROR_NONE) {
+            ret = 0;
     }
 
     xSemaphoreGive(mtx);
-
-exit:
 
     return ret;
 }
 
 void HAL_I2C_MemTxCpltCallback(I2C_HandleTypeDef *hi2c)
+{
+    BaseType_t higher_prio_task_woken = pdFALSE;
+
+    if(hi2c == &hi2c1) {
+        vTaskNotifyGiveFromISR( i2c1_task_to_notify,
+                                &higher_prio_task_woken );
+
+        i2c1_task_to_notify = NULL;
+        portYIELD_FROM_ISR(higher_prio_task_woken);
+    } 
+}
+
+void HAL_I2C_ErrorCallback(I2C_HandleTypeDef *hi2c)
 {
     BaseType_t higher_prio_task_woken = pdFALSE;
 
