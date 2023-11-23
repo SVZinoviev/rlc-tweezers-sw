@@ -9,7 +9,6 @@ void impedance_calc_im_re_24bit(struct meas_data_24bit_s *raw_data, double compl
     int32_t temp;
     float ftemp;
     uint32_t raw_index = 0;
-    double window;
 
     *result = 0 + 0 * I;
 
