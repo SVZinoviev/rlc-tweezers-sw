@@ -3,21 +3,17 @@
 #include <math.h>
 #include <string.h>
 
+#include "program-modules/ipc/topics.h"
 #include "adc.h"
 #include "pga.h"
 #include "wave_generator.h"
 #include "impedance_calc.h"
 #include "console.h"
 
-#include "program-modules/ipc/topics.h"
-
+// OS related
 #include "FreeRTOS.h"
 #include "task.h"
 
-
-static void measurement_thread_func(void *argument);
-
-static int32_t find_max(uint8_t *raw24_data, size_t array_size);
 // Task
 static StaticTask_t measurement_task_h;
 static StackType_t measurement_task_stack[ configMINIMAL_STACK_SIZE * 4 ];
@@ -34,10 +30,17 @@ static double complex complex_measurement;
 static struct calibration_set_s calibration = {
     .Zshorted = 0.068182852646005127 + 0.052835836410418897 * I,
     .Zopened = -233888516.6158601 + -3351834139.6819005 * I};
+// 24bit conversion
+static union {
+    int32_t i32;
 
-// Phase compensation
-float Vch_phase = 0;
-float Ich_phase = 0;
+    struct {
+        uint8_t ; // padding
+        uint8_t low;
+        uint8_t middle;
+        uint8_t high;
+    }bytes;
+} i24_to_i32;
 
 // Ranges
 struct range_Kx {
@@ -61,7 +64,7 @@ static struct range_Kx ranges[] = {
 
 // Measurements params
 static float filt_k = 0.5;
-static uint8_t range = 2;
+static uint8_t range = 3; // Initial range Ku = 1, Ki = 1
 static bool is_autorange_enabled = true;
 static uint16_t freq = 1000;
 
@@ -74,129 +77,7 @@ static struct measurement_result_topic_s topic_descr;
 // Topic for commands
 #define CMD_QUEUE_LEN 4
 static struct topic_subs_s cmd_topic;
-static void on_cmd_data_cb(struct topic_message_s *msg);
 static QueueHandle_t cmd_queue = NULL;
-// Parser
-static void parse_commands(void);
-
-void measurement_thread_create(void)
-{
-    xTaskCreateStatic(measurement_thread_func, "MSRMT", configMINIMAL_STACK_SIZE * 4, NULL, configMAX_PRIORITIES - 1, \
-                      measurement_task_stack, &measurement_task_h);
-
-    cmd_queue = xQueueCreate(CMD_QUEUE_LEN, MEASUREMENT_TOPIC_CMD_SIZE);
-}
-
-static void measure_i(void)
-{
-    wave_generator_start();
-    adc_data_collect(raw_data_i_array, ELEMENTS);
-    wave_generator_stop();
-}
-
-static void measure_u(void)
-{
-    wave_generator_start();
-    adc_data_collect(raw_data_u_array, ELEMENTS);
-    wave_generator_stop();
-}
-
-static void filter(double complex *out, double complex in, float alpha)
-{
-    *out = *out * (1.0 - alpha) + in * alpha;
-}
-
-static void measurement_thread_func(void *arg)
-{
-    wave_generator_init();
-    wave_generator_set_frequency_1kHz();
-    wave_generator_stop();
-
-    pga_init();
-    pga_set_gain(PGA_GAIN_1);
-    pga_set_mux(PGA_MUX_U);
-
-    adc_init();
-    adc_set_sampling_rate(ADC_SAMPLING_RATE_100kHz);
-
-    topics_subscribe(MEASUREMENT_TOPIC_CMD_NAME, &cmd_topic, on_cmd_data_cb);
-
-    raw_data.samples_count = ELEMENTS;
-
-    while(1) {
-        parse_commands();
-        raw_data.samples_per_repiod = 100000 / freq;
-
-        wave_generator_set_frequency_Hz(freq);
-
-        pga_set_gain(ranges[range].Gu);
-        pga_set_mux(PGA_MUX_U);
-
-        
-        // Measure U
-        measure_u();
-
-        vTaskDelay(1);
-
-        // Measure I
-        pga_set_mux(PGA_MUX_I);
-        pga_set_gain(ranges[range].Gi);
-
-        measure_i();
-
-        // Calculate Complex Voltage components, filter
-        raw_data.raw24bit_data = raw_data_u_array;
-        impedance_calc_im_re_24bit(&raw_data, &complex_measurement);
-        u_max = find_max(raw_data_u_array, ELEMENTS);
-        filter(&complex_ui_filtered.voltage, complex_measurement * ranges[range].Ku, filt_k);
-        
-        // Calculate Complex Current components, filter
-        raw_data.raw24bit_data = raw_data_i_array;
-        impedance_calc_im_re_24bit(&raw_data, &complex_measurement);
-        i_max = find_max(raw_data_i_array, ELEMENTS);
-        filter(&complex_ui_filtered.current, complex_measurement * ranges[range].Ki, filt_k);
-
-        // Calc
-        impedance_calc_params(freq, Rr, &complex_ui_filtered,
-                              &calibration, &topic_descr.data.imp_params);
-
-        topic_descr.data.measurement_params.freq = freq;
-        topic_descr.data.measurement_params.range = range;
-
-        struct topic_message_s msg;
-        msg.len = sizeof(topic_descr.data);
-        msg.p_data = (void *)&topic_descr.data;
-        topics_publish(MEASUREMENT_TOPIC_RESULT_NAME, &msg);
-
-        // Autorange
-        if(is_autorange_enabled) {
-            if(u_max > UI_MAX) {
-                if(range != 0) range--;
-            } else {
-                if(u_max < (UI_MAX / 10)) {
-                    if(range < (RANGE_MAX - 1)) {
-                        range++;
-                    }
-                }
-            }
-
-            if(i_max > UI_MAX) {
-                if(range < (RANGE_MAX - 1)) {
-                    range++;
-                }
-            } else {
-                if(i_max < (UI_MAX / 10)) {
-                    if(range > 0) range--;
-                }
-            }
-        }
-    }
-}
-
-static void on_cmd_data_cb(struct topic_message_s *msg)
-{
-    xQueueSend(cmd_queue, msg->p_data, 0);
-}
 
 static void parse_commands(void)
 {
@@ -253,18 +134,144 @@ static int32_t find_max(uint8_t *raw24_data, size_t array_size)
 {
     size_t raw_index = 0;
     int32_t max = INT32_MIN;
-    int32_t temp;
 
     for(int i = 0; i < array_size; i++) {
         raw_index = i * 3;
 
-        temp = (uint32_t)raw24_data[raw_index] << 24 | (uint32_t)raw24_data[raw_index + 1] << 16 | (uint32_t)raw24_data[raw_index + 2] << 8;
-        temp >>= 8;
+        i24_to_i32.bytes.low = raw24_data[raw_index + 2];
+        i24_to_i32.bytes.middle = raw24_data[raw_index + 1];
+        i24_to_i32.bytes.high = raw24_data[raw_index];
 
-        if(max < temp) {
-            max = temp;
+        i24_to_i32.i32 >>= 8;
+
+        //temp = (uint32_t)raw24_data[raw_index] << 24 | (uint32_t)raw24_data[raw_index + 1] << 16 | (uint32_t)raw24_data[raw_index + 2] << 8;
+        //temp >>= 8;
+
+        if(max < i24_to_i32.i32) {
+            max = i24_to_i32.i32;
         }
     }
 
     return max;
+}
+
+static void on_cmd_data_cb(struct topic_message_s *msg)
+{
+    xQueueSend(cmd_queue, msg->p_data, 0);
+}
+
+static void measure_i(void)
+{
+    pga_set_mux(PGA_MUX_I);
+    pga_set_gain(ranges[range].Gi);
+
+    wave_generator_start();
+    adc_data_collect(raw_data_i_array, ELEMENTS);
+    wave_generator_stop();
+}
+
+static void measure_u(void)
+{
+    pga_set_gain(ranges[range].Gu);
+    pga_set_mux(PGA_MUX_U);
+
+    wave_generator_start();
+    adc_data_collect(raw_data_u_array, ELEMENTS);
+    wave_generator_stop();
+}
+
+static void filter(double complex *out, double complex in, float alpha)
+{
+    *out = *out * (1.0 - alpha) + in * alpha;
+}
+
+static void measurement_thread_func(void *arg)
+{
+    wave_generator_init();
+    wave_generator_set_frequency_1kHz();
+    wave_generator_stop();
+
+    pga_init();
+    pga_set_gain(PGA_GAIN_1);
+    pga_set_mux(PGA_MUX_U);
+
+    adc_init();
+    adc_set_sampling_rate(ADC_SAMPLING_RATE_100kHz);
+
+    topics_subscribe(MEASUREMENT_TOPIC_CMD_NAME, &cmd_topic, on_cmd_data_cb);
+
+    raw_data.samples_count = ELEMENTS;
+
+    while(1) {
+        parse_commands();
+
+        wave_generator_set_frequency_Hz(freq);
+        
+        // Measure U
+        measure_u();
+
+        vTaskDelay(1);
+
+        // Measure I
+        measure_i();
+
+        raw_data.samples_per_repiod = 100000 / freq;
+
+        // Calculate Complex Voltage components, filter
+        raw_data.raw24bit_data = raw_data_u_array;
+        impedance_calc_im_re_24bit(&raw_data, &complex_measurement);
+        u_max = find_max(raw_data_u_array, ELEMENTS);
+        filter(&complex_ui_filtered.voltage, complex_measurement * ranges[range].Ku, filt_k);
+        
+        // Calculate Complex Current components, filter
+        raw_data.raw24bit_data = raw_data_i_array;
+        impedance_calc_im_re_24bit(&raw_data, &complex_measurement);
+        i_max = find_max(raw_data_i_array, ELEMENTS);
+        filter(&complex_ui_filtered.current, complex_measurement * ranges[range].Ki, filt_k);
+
+        // Calc
+        impedance_calc_params(freq, Rr, &complex_ui_filtered,
+                              &calibration, &topic_descr.data.imp_params);
+
+        // Publish calculated result
+        topic_descr.data.measurement_params.freq = freq;
+        topic_descr.data.measurement_params.range = range;
+        {
+            struct topic_message_s msg;
+            msg.len = sizeof(topic_descr.data);
+            msg.p_data = (void *)&topic_descr.data;
+            topics_publish(MEASUREMENT_TOPIC_RESULT_NAME, &msg);
+        }
+
+        // Autorange
+        if(is_autorange_enabled) {
+            if(u_max > UI_MAX) {
+                if(range != 0) range--;
+            } else {
+                if(u_max < (UI_MAX / 10)) {
+                    if(range < (RANGE_MAX - 1)) {
+                        range++;
+                    }
+                }
+            }
+
+            if(i_max > UI_MAX) {
+                if(range < (RANGE_MAX - 1)) {
+                    range++;
+                }
+            } else {
+                if(i_max < (UI_MAX / 10)) {
+                    if(range > 0) range--;
+                }
+            }
+        }
+    }
+}
+
+void measurement_thread_create(void)
+{
+    xTaskCreateStatic(measurement_thread_func, "MSRMT", configMINIMAL_STACK_SIZE * 4, NULL, configMAX_PRIORITIES - 1, \
+                      measurement_task_stack, &measurement_task_h);
+
+    cmd_queue = xQueueCreate(CMD_QUEUE_LEN, MEASUREMENT_TOPIC_CMD_SIZE);
 }
