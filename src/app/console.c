@@ -44,10 +44,14 @@ static void range_cb(int argc, char* argv[]);
 static void freq_cb(int argc, char* argv[]);
 static void mode_cb(int argc, char* argv[]);
 static void impedance_cb(int argc, char* argv[]);
+static void calibrate_cb(int argc, char* argv[]);
+static void filter_set_cb(int argc, char* argv[]);
 static struct console_command_s cmd_list[] = { {.name = "range", .cb = range_cb},
                                                {.name = "freq", .cb = freq_cb},
                                                {.name = "mode", .cb = mode_cb},
                                                {.name = "impedance", .cb = impedance_cb},
+                                               {.name = "calibrate", .cb = calibrate_cb},
+                                               {.name = "filt", .cb = filter_set_cb},
                                                {.name = NULL, .cb = NULL} };
 
 int console_init(void)
@@ -99,9 +103,9 @@ static void console_thread_func(void* argument)
             continue;
         }
 
+        // Echo should catch backspace signal
         if (rx_byte == 0x7F) {
             rx_byte = '\b';
-            PUSH_STRING(backspace);
         } else {
             PUSH_BYTE(rx_byte);
         }
@@ -118,6 +122,7 @@ static void console_thread_func(void* argument)
         } else {
             if (rx_byte == '\b') {
                 if (cmd_buf_idx > 0) {
+                    PUSH_STRING(backspace);
                     cmd_buf_idx--;
                 }
             } else {
@@ -256,4 +261,52 @@ static void impedance_cb(int argc, char* argv[])
 
 err_exit:
     PUSH_STRING("Usage: impedance <c|l|r>");
+}
+
+static void calibrate_cb(int argc, char* argv[])
+{
+    struct topic_message_s msg;
+    struct measurement_cmd_topic_s cmd;
+    char *str = argv[1];
+
+    if(argc != 2) {
+        goto err_exit;
+    }
+
+    if(str[0] == 'o') {
+        cmd.data.cmd_code = MEAS_CMD_CODE_CALIBRATE_OPEN;
+    } else if(str[0] == 'c') {
+        cmd.data.cmd_code = MEAS_CMD_CODE_CALIBRATE_CLOSED;
+    } else {
+        goto err_exit;
+    }
+
+    msg.p_data = &cmd;
+    msg.len = DISP_TOPIC_CMD_SIZE;
+    topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
+    return;
+
+err_exit:
+    PUSH_STRING("Usage: calibrate <o|c>");
+}
+
+static void filter_set_cb(int argc, char* argv[])
+{
+    struct topic_message_s msg;
+    struct measurement_cmd_topic_s cmd;
+    char *str = argv[1];
+
+    if(argc != 2) {
+        goto err_exit;
+    }
+
+    cmd.data.cmd_code = MEAS_CMD_CODE_FILTER_COEFF;
+    cmd.data.parameter = atoi(str);
+    msg.p_data = &cmd;
+    msg.len = MEASUREMENT_TOPIC_CMD_SIZE;
+    topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
+    return;
+
+err_exit:
+    PUSH_STRING("Usage, filter in 0.001, 1000 = 1.0: filt <0..1000>");
 }
