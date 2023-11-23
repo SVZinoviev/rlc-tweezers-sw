@@ -35,7 +35,7 @@ static union {
     int32_t i32;
 
     struct {
-        uint8_t ; // padding
+        uint8_t padding; // padding
         uint8_t low;
         uint8_t middle;
         uint8_t high;
@@ -130,7 +130,7 @@ static void parse_commands(void)
     }
 }
 
-static int32_t find_max(uint8_t *raw24_data, size_t array_size)
+static int32_t find_max_in_24bit_array(uint8_t *raw24_data, size_t array_size)
 {
     size_t raw_index = 0;
     int32_t max = INT32_MIN;
@@ -143,9 +143,6 @@ static int32_t find_max(uint8_t *raw24_data, size_t array_size)
         i24_to_i32.bytes.high = raw24_data[raw_index];
 
         i24_to_i32.i32 >>= 8;
-
-        //temp = (uint32_t)raw24_data[raw_index] << 24 | (uint32_t)raw24_data[raw_index + 1] << 16 | (uint32_t)raw24_data[raw_index + 2] << 8;
-        //temp >>= 8;
 
         if(max < i24_to_i32.i32) {
             max = i24_to_i32.i32;
@@ -220,13 +217,13 @@ static void measurement_thread_func(void *arg)
         // Calculate Complex Voltage components, filter
         raw_data.raw24bit_data = raw_data_u_array;
         impedance_calc_im_re_24bit(&raw_data, &complex_measurement);
-        u_max = find_max(raw_data_u_array, ELEMENTS);
+        u_max = find_max_in_24bit_array(raw_data_u_array, ELEMENTS);
         filter(&complex_ui_filtered.voltage, complex_measurement * ranges[range].Ku, filt_k);
         
         // Calculate Complex Current components, filter
         raw_data.raw24bit_data = raw_data_i_array;
         impedance_calc_im_re_24bit(&raw_data, &complex_measurement);
-        i_max = find_max(raw_data_i_array, ELEMENTS);
+        i_max = find_max_in_24bit_array(raw_data_i_array, ELEMENTS);
         filter(&complex_ui_filtered.current, complex_measurement * ranges[range].Ki, filt_k);
 
         // Calc
