@@ -1,6 +1,3 @@
-# modules
-#-include kaikki-framework/kaikki.mk
-
 ######################################
 # target
 ######################################
@@ -209,13 +206,13 @@ OBJECTS += $(addprefix $(BUILD_DIR)/,$(notdir $(ASM_SOURCES:.s=.o)))
 vpath %.s $(sort $(dir $(ASM_SOURCES)))
 
 $(BUILD_DIR)/%.o: %.c Makefile | $(BUILD_DIR)
-	$(CC) -c $(CFLAGS) -MMD -MP -MF"$(@:%.o=%.d)" -Wa,-a,-ad,-alms=$(BUILD_DIR)/$(notdir $(<:.c=.lst)) $< -o $@
+	$(CC) -c $(CFLAGS) -MMD -MP -MF $(@:%.o=%.d) -Wa,-a,-ad,-alms=$(BUILD_DIR)/$(notdir $(<:.c=.lst)) $< -o $@
 
 $(modules): $(KFW_BUILD_DIR)
 	$(MAKE) --directory=$@
 
 $(BUILD_DIR)/%.o: %.s Makefile | $(BUILD_DIR)
-	$(AS) -c $(CFLAGS) -MMD -MP -MF"$(@:%.o=%.d)" $< -o $@
+	$(AS) -c $(CFLAGS) -MMD -MP -MF $(@:%.o=%.d) $< -o $@
 
 $(BUILD_DIR)/$(TARGET).elf: $(OBJECTS) Makefile $(modules) $(KFW_BUILD_DIR)
 	$(CC) $(OBJECTS) $(wildcard build/kfw/*.o) $(LDFLAGS) -o $@
@@ -243,5 +240,3 @@ clean:
 # dependencies
 #######################################
 -include $(wildcard $(BUILD_DIR)/*.d)
-
-# *** EOF ***
