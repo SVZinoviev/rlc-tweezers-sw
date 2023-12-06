@@ -74,7 +74,7 @@ static struct range_s ranges[] = {
     {.from = 9999.0F,    .to = 99.99E3F,   .fmt_string = "% 5.2f k%s", .multiplier = 1E-3}, // kilos
     {.from = 99.99E3F,   .to = 999.9E3F,   .fmt_string = "% 5.1f k%s", .multiplier = 1E-3}, // kilos
     {.from = 999.9E3F,   .to = 9999E3F,    .fmt_string = "% 5.3f M%s", .multiplier = 1E-6}, // Mega
-    {.from = 9999E3F,   .to = 1E99,       .fmt_string = "  OVERLOAD ", .multiplier = 0} // Overload case
+    {.from = 9999E3F,   .to = 1E99,       .fmt_string = " OVERLOAD ", .multiplier = 0} // Overload case
 };
 
 static void process_cmd(void);
@@ -192,7 +192,7 @@ static void display_inductance(bool is_series)
     float L, R, Q;
     char prefix;
 
-    Q = measurement_result.data.imp_params.D;
+    Q = measurement_result.data.imp_params.Q;
 
     if(is_series) {
         L = measurement_result.data.imp_params.Ls;
