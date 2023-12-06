@@ -1,7 +1,7 @@
 ######################################
 # target
 ######################################
-TARGET = rlc-meter
+TARGET = rlc-tweezers-v2
 
 
 ######################################
@@ -10,7 +10,7 @@ TARGET = rlc-meter
 # debug build?
 DEBUG = 1
 # optimization
-OPT = -Og
+OPT = -Os
 
 
 #######################################
@@ -163,7 +163,8 @@ kaikki-framework/ic-drivers/adg714 \
 kaikki-framework/free-rtos \
 kaikki-framework/program-modules/ipc \
 kaikki-framework/ic-drivers/ch1116 \
-kaikki-framework/program-modules/shell
+kaikki-framework/program-modules/shell \
+kaikki-framework/program-modules/math/sin-cos-lut
 
 
 # compile gcc flags

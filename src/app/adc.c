@@ -49,7 +49,7 @@ int adc_set_sampling_rate(enum adc_sampling_rate rate)
 
     switch(rate) {
         case ADC_SAMPLING_RATE_100kHz:
-            flt = ADS127L11_FILTER_SINC4_OSR128;
+            flt = ADS127L11_FILTER_WIDE_OSR128;
         break;
 
         case ADC_SAMPLING_RATE_50kHz:
