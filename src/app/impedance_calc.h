@@ -41,7 +41,7 @@ struct meas_data_24bit_s {
 };
 
 //void impedance_calc_im_re(int32_t *i32_data, size_t array_size, size_t elements_per_period, float *Im, float *Re, float phase);
-void impedance_calc_im_re_24bit(struct meas_data_24bit_s *raw_data, double complex *result);
+void impedance_calc_im_re_24bit(struct meas_data_24bit_s *raw_data, double complex *result, int phase);
 void impedance_calc_params( float freq_Hz, float Rr,
                             struct impedance_ui_comp_s *complex_ui,
                             struct calibration_set_s *calibration,

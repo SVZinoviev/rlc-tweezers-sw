@@ -114,10 +114,12 @@ static void parse_commands(void)
 
         case MEAS_CMD_CODE_CALIBRATE_OPEN:
             impedance_calc_Z(Rr, &complex_ui_filtered, &calibration.Zopened);
+            console_logger_message(LOG_LVL_HIGH, "MSRMT", "Open cal Re: %f Im: %f", creal(calibration.Zopened), cimag(calibration.Zopened));
             break;
 
         case MEAS_CMD_CODE_CALIBRATE_CLOSED:
             impedance_calc_Z(Rr, &complex_ui_filtered, &calibration.Zshorted);
+            console_logger_message(LOG_LVL_HIGH, "MSRMT", "Short cal Re: %f Im: %f", creal(calibration.Zshorted), cimag(calibration.Zshorted));
             break;
 
         case MEAS_CMD_CODE_FILTER_COEFF:
@@ -159,7 +161,10 @@ static void on_cmd_data_cb(struct topic_message_s *msg)
 
 static void measure_i(void)
 {
+    pga_set_gain(PGA_GAIN_1);
+    vTaskDelay(1);
     pga_set_mux(PGA_MUX_I);
+    vTaskDelay(5);
     pga_set_gain(ranges[range].Gi);
 
     wave_generator_start();
@@ -169,8 +174,11 @@ static void measure_i(void)
 
 static void measure_u(void)
 {
-    pga_set_gain(ranges[range].Gu);
+    pga_set_gain(PGA_GAIN_1);
+    vTaskDelay(1);
     pga_set_mux(PGA_MUX_U);
+    vTaskDelay(5);
+    pga_set_gain(ranges[range].Gu);
 
     wave_generator_start();
     adc_data_collect(raw_data_u_array, ELEMENTS);
@@ -216,13 +224,13 @@ static void measurement_thread_func(void *arg)
 
         // Calculate Complex Voltage components, filter
         raw_data.raw24bit_data = raw_data_u_array;
-        impedance_calc_im_re_24bit(&raw_data, &complex_measurement);
+        impedance_calc_im_re_24bit(&raw_data, &complex_measurement, 0);
         u_max = find_max_in_24bit_array(raw_data_u_array, ELEMENTS);
         filter(&complex_ui_filtered.voltage, complex_measurement * ranges[range].Ku, filt_k);
         
         // Calculate Complex Current components, filter
         raw_data.raw24bit_data = raw_data_i_array;
-        impedance_calc_im_re_24bit(&raw_data, &complex_measurement);
+        impedance_calc_im_re_24bit(&raw_data, &complex_measurement, 1);
         i_max = find_max_in_24bit_array(raw_data_i_array, ELEMENTS);
         filter(&complex_ui_filtered.current, complex_measurement * ranges[range].Ki, filt_k);
 
