@@ -58,7 +58,7 @@ int console_init(void)
 {
     int ret = 0;
 
-    log_init(&logger, LOG_LVL_CRITICAL);
+    log_init(&logger, LOG_LVL_LOW);
 
     console_task_handle = xTaskCreateStatic(console_thread_func, "CONSOLE", CONSOLE_STACK_SIZE, NULL, 1,
         console_task_stack, &console_task_h);
