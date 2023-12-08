@@ -9,6 +9,7 @@
 #include "semphr.h"
 
 #define USART1_PINS (GPIO_PIN_9 | GPIO_PIN_10)
+#define USART1_PORT GPIOA
 
 UART_HandleTypeDef huart1;
 static TaskHandle_t uart1_tx_task_to_notify = NULL;
@@ -124,24 +125,33 @@ void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
 void HAL_UART_MspInit(UART_HandleTypeDef *uartHandle)
 {
     GPIO_InitTypeDef GPIO_InitStruct = {0};
+    RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
+
     if (uartHandle->Instance == USART1)
     {
-        /* USART2 clock enable */
+        PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART1;
+        PeriphClkInit.Usart1ClockSelection = RCC_USART1CLKSOURCE_PCLK2;
+        if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
+        {
+            error_handler();
+        }
+
+        /* USART1 clock enable */
         __HAL_RCC_USART1_CLK_ENABLE();
 
         __HAL_RCC_GPIOA_CLK_ENABLE();
-        /**USART2 GPIO Configuration
-        PA9     ------> USART2_TX
-        PA10    ------> USART2_RX
+        /**USART1 GPIO Configuration
+        PA9     ------> USART1_TX
+        PA10    ------> USART1_RX
         */
         GPIO_InitStruct.Pin = USART1_PINS;
         GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
         GPIO_InitStruct.Pull = GPIO_PULLUP;
         GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
         GPIO_InitStruct.Alternate = GPIO_AF7_USART1;
-        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+        HAL_GPIO_Init(USART1_PORT, &GPIO_InitStruct);
 
-        /* USART2 interrupt Init */
+        /* USART1 interrupt Init */
         HAL_NVIC_SetPriority(USART1_IRQn, 6, 0);
         HAL_NVIC_EnableIRQ(USART1_IRQn);
     }
@@ -153,15 +163,13 @@ void HAL_UART_MspDeInit(UART_HandleTypeDef *uartHandle)
     if (uartHandle->Instance == USART1)
     {
         /* Peripheral clock disable */
-        __HAL_RCC_USART2_CLK_DISABLE();
+        __HAL_RCC_USART1_CLK_DISABLE();
 
-        /**USART2 GPIO Configuration
-        PB3     ------> USART2_TX
-        PB4     ------> USART2_RX
+        /**USART1 GPIO Configuration
         */
         HAL_GPIO_DeInit(GPIOA, USART1_PINS);
 
-        /* USART2 interrupt Deinit */
+        /* USART1 interrupt Deinit */
         HAL_NVIC_DisableIRQ(USART1_IRQn);
     }
 }
