@@ -3,7 +3,7 @@
 #include <math.h>
 
 DAC_HandleTypeDef hdac1;
-DMA_HandleTypeDef hdma_dac1_ch1;
+DMA_HandleTypeDef hdma_dac1_ch2;
 static DAC_ChannelConfTypeDef sConfig = {0};
 
 /* DAC1 init function */
@@ -21,7 +21,8 @@ void DAC1_Init(void)
      */
     sConfig.DAC_Trigger = DAC_TRIGGER_T2_TRGO;
     sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
-    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_1) != HAL_OK)
+    sConfig.DAC_ConnectOnChipPeripheral = DAC_CHIPCONNECT_EXTERNAL;
+    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_2) != HAL_OK)
     {
         error_handler();
     }
@@ -30,29 +31,29 @@ void DAC1_Init(void)
 void DAC1_start(uint32_t *dac_wave_array, uint32_t points_count)
 {
     sConfig.DAC_Trigger = DAC_TRIGGER_T2_TRGO;
-    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_1) != HAL_OK)
+    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_2) != HAL_OK)
     {
         error_handler();
     }
 
-    HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_1, dac_wave_array, points_count, DAC_ALIGN_12B_R);
+    HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_2, dac_wave_array, points_count, DAC_ALIGN_12B_R);
 }
 
 void DAC1_stop(void)
 {
-    HAL_DAC_Stop_DMA(&hdac1, DAC_CHANNEL_1);
+    HAL_DAC_Stop_DMA(&hdac1, DAC_CHANNEL_2);
 }
 
 void DAC1_set(uint16_t val)
 {
     sConfig.DAC_Trigger = DAC_TRIGGER_SOFTWARE;
-    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_1) != HAL_OK)
+    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_2) != HAL_OK)
     {
         error_handler();
     }
 
-    HAL_DAC_SetValue(&hdac1, DAC_CHANNEL_1, DAC_ALIGN_12B_R, val & 0xFFF);
-    HAL_DAC_Start(&hdac1, DAC_CHANNEL_1);
+    HAL_DAC_SetValue(&hdac1, DAC_CHANNEL_2, DAC_ALIGN_12B_R, val & 0xFFF);
+    HAL_DAC_Start(&hdac1, DAC_CHANNEL_2);
 }
 
 void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
@@ -67,27 +68,27 @@ void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
         /**DAC1 GPIO Configuration
         PA4     ------> DAC1_OUT1
         */
-        GPIO_InitStruct.Pin = GPIO_PIN_4;
+        GPIO_InitStruct.Pin = GPIO_PIN_5;
         GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
         GPIO_InitStruct.Pull = GPIO_NOPULL;
         HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
         /* DAC1 DMA Init */
         /* DAC1_CH1 Init */
-        hdma_dac1_ch1.Instance = DMA2_Channel3;
-        hdma_dac1_ch1.Init.Direction = DMA_MEMORY_TO_PERIPH;
-        hdma_dac1_ch1.Init.PeriphInc = DMA_PINC_DISABLE;
-        hdma_dac1_ch1.Init.MemInc = DMA_MINC_ENABLE;
-        hdma_dac1_ch1.Init.PeriphDataAlignment = DMA_PDATAALIGN_HALFWORD;
-        hdma_dac1_ch1.Init.MemDataAlignment = DMA_MDATAALIGN_WORD;
-        hdma_dac1_ch1.Init.Mode = DMA_CIRCULAR;
-        hdma_dac1_ch1.Init.Priority = DMA_PRIORITY_LOW;
-        if (HAL_DMA_Init(&hdma_dac1_ch1) != HAL_OK)
+        hdma_dac1_ch2.Instance = DMA2_Channel3;
+        hdma_dac1_ch2.Init.Direction = DMA_MEMORY_TO_PERIPH;
+        hdma_dac1_ch2.Init.PeriphInc = DMA_PINC_DISABLE;
+        hdma_dac1_ch2.Init.MemInc = DMA_MINC_ENABLE;
+        hdma_dac1_ch2.Init.PeriphDataAlignment = DMA_PDATAALIGN_HALFWORD;
+        hdma_dac1_ch2.Init.MemDataAlignment = DMA_MDATAALIGN_WORD;
+        hdma_dac1_ch2.Init.Mode = DMA_CIRCULAR;
+        hdma_dac1_ch2.Init.Priority = DMA_PRIORITY_LOW;
+        if (HAL_DMA_Init(&hdma_dac1_ch2) != HAL_OK)
         {
             error_handler();
         }
 
-        __HAL_LINKDMA(dacHandle, DMA_Handle1, hdma_dac1_ch1);
+        __HAL_LINKDMA(dacHandle, DMA_Handle1, hdma_dac1_ch2);
     }
 }
 
@@ -102,7 +103,7 @@ void HAL_DAC_MspDeInit(DAC_HandleTypeDef *dacHandle)
         /**DAC1 GPIO Configuration
         PA4     ------> DAC1_OUT1
         */
-        HAL_GPIO_DeInit(GPIOA, GPIO_PIN_4);
+        HAL_GPIO_DeInit(GPIOA, GPIO_PIN_5);
 
         /* DAC1 DMA DeInit */
         HAL_DMA_DeInit(dacHandle->DMA_Handle1);

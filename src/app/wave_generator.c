@@ -83,20 +83,17 @@ void wave_generator_set_frequency_Hz(uint16_t freq_Hz)
     switch(freq_Hz) {
         case 100:
             TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_12800Hz);
-            GPIO_set_filter_FMD0(1);
-            GPIO_set_filter_FMD1(0);
+            GPIO_set_filter_low_freq(1);
         break;
 
         case 1000:
             TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_128kHz);
-            GPIO_set_filter_FMD0(0);
-            GPIO_set_filter_FMD1(1);
+            GPIO_set_filter_low_freq(0);
         break;
 
         case 10000:
             TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_1280kHz);
-            GPIO_set_filter_FMD0(1);
-            GPIO_set_filter_FMD1(1);
+            GPIO_set_filter_low_freq(0);
         break;
     }
 }

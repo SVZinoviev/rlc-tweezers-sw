@@ -1,5 +1,5 @@
 #include "system_error.h"
-#include "stm32f3xx_hal.h"
+#include "stm32g4xx_hal.h"
 
 void error_handler(void)
 {

@@ -14,12 +14,12 @@
 #include <string.h>
 #include <stdlib.h>
 
-#define GET_BYTE(b)      USART2_rx_byte(b)
-#define PUSH_STRING(STR) USART2_tx(STR, sizeof(STR))
-#define PUSH_BYTE(BYTE)  USART2_tx(&BYTE, 1)
+#define GET_BYTE(b)      USART1_rx_byte(b)
+#define PUSH_STRING(STR) USART1_tx(STR, sizeof(STR))
+#define PUSH_BYTE(BYTE)  USART1_tx(&BYTE, 1)
 
 // Private variables
-static struct log_interface_s logger = { .push_string = USART2_tx };
+static struct log_interface_s logger = { .push_string = USART1_tx };
 
 // Thread
 static void console_thread_func(void* argument);

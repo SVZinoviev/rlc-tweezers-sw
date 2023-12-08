@@ -1,4 +1,4 @@
-#include "stm32f3xx_hal.h"
+#include "stm32g4xx_hal.h"
 #include "system_clock.h"
 #include "dac.h"
 #include "dma.h"
@@ -38,10 +38,10 @@ int main(void)
     DMA_Init();
     DAC1_Init();
 
-    SPI1_init();
+    SPI2_init();
     SPI3_init();
 
-    USART2_init();
+    USART1_init();
 
     I2C1_init();
 

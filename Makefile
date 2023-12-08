@@ -41,9 +41,9 @@ src/app/measurement_thread.c \
 src/app/display_thread.c \
 src/system/system_error.c \
 src/system/system_clock.c \
-src/system/system_stm32f3xx.c \
+src/system/system_stm32g4xx.c \
 src/system/system_timebase_tim.c \
-src/system/stm32f3xx_it.c \
+src/system/stm32g4xx_it.c \
 src/drivers/tim.c \
 src/drivers/dma.c \
 src/drivers/dac.c \
@@ -52,32 +52,32 @@ src/drivers/gpio.c \
 src/drivers/uart.c \
 src/drivers/i2c.c \
 src/drivers/ext_interrupts.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_cortex.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_tim.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_tim_ex.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_pwr.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_pwr_ex.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_gpio.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_adc.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_adc_ex.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_rcc.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_rcc_ex.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dma.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dac.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_dac_ex.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_spi.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_spi_ex.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_exti.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_uart.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_uart_ex.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_i2c.c \
-src/mcu/STM32F3xx_HAL_Driver/Src/stm32f3xx_hal_i2c_ex.c
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_cortex.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_tim.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_tim_ex.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_pwr.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_pwr_ex.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_gpio.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_adc.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_adc_ex.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_rcc.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_rcc_ex.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_dma.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_dac.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_dac_ex.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_spi.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_spi_ex.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_exti.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_uart.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_uart_ex.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_i2c.c \
+src/mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_i2c_ex.c
 
 
 # ASM sources
 ASM_SOURCES =  \
-src/mcu/startup_stm32f373xc.s
+src/mcu/startup_stm32g431xx.s
 
 
 #######################################
@@ -124,7 +124,7 @@ AS_DEFS =
 # C defines
 C_DEFS =  \
 -DUSE_HAL_DRIVER \
--DSTM32F373xC
+-DSTM32G431xx
 
 
 # AS includes
@@ -142,9 +142,9 @@ C_INCLUDES +=  \
 -Ikaikki-framework/free-rtos/FreeRTOS-Kernel/include \
 -Ikaikki-framework/free-rtos/FreeRTOS-Kernel/portable/GCC/ARM_CM4F \
 -Isrc/mcu/CMSIS/Include \
--Isrc/mcu/CMSIS/Device/ST/STM32F3xx/Include \
--Isrc/mcu/STM32F3xx_HAL_Driver/Inc \
--Isrc/mcu/STM32F3xx_HAL_Driver/Inc/Legacy
+-Isrc/mcu/CMSIS/Device/ST/STM32G4xx/Include \
+-Isrc/mcu/STM32G4xx_HAL_Driver/Inc \
+-Isrc/mcu/STM32G4xx_HAL_Driver/Inc/Legacy
 
 # MODULES RELATED
 FREE_RTOS_PORT = ARM_CM4F
@@ -185,7 +185,7 @@ export CFLAGS
 # LDFLAGS
 #######################################
 # link script
-LDSCRIPT = src/mcu/STM32F373CCTx_FLASH.ld
+LDSCRIPT = src/mcu/STM32G431CBUx_FLASH.ld
 
 # libraries
 LIBS = -lc -lm -lnosys

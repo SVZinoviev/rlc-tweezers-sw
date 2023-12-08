@@ -5,7 +5,7 @@
 extern "C" {
 #endif
 
-#include "stm32f3xx_hal.h"
+#include "stm32g4xx_hal.h"
 
 // void TIM2_init(void);
 // void TIM4_init(void);

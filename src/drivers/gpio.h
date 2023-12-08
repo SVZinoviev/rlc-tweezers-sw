@@ -14,7 +14,6 @@ void GPIO_set_ads127l11_reset_pin(bool is_set);
 void GPIO_set_ads127l11_cs_pin(bool is_set);
 bool GPIO_get_ads127l11_drdy_pin(void);
 
-void GPIO_set_filter_FMD0(bool is_set);
-void GPIO_set_filter_FMD1(bool is_set);
+void GPIO_set_filter_low_freq(bool is_set);
 
 #endif

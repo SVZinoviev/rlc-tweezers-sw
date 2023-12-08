@@ -1,7 +1,8 @@
-#include "stm32f3xx_it.h"
-#include "stm32f3xx_hal.h"
+#include "stm32g4xx_it.h"
+#include "stm32g4xx_hal.h"
 #include "spi.h"
 #include "adc.h"
+#include "i2c.h"
 
 /**
  * @brief This function handles Non maskable interrupt.
@@ -66,36 +67,36 @@ void DebugMon_Handler(void)
 /* For the available peripheral interrupt handler names,                      */
 /* please refer to the startup file (startup_stm32f3xx.s).                    */
 /******************************************************************************/
-extern TIM_HandleTypeDef htim12;
-extern SPI_HandleTypeDef hspi1;
+extern TIM_HandleTypeDef time_base_tim_hndl;
+extern SPI_HandleTypeDef hspi2;
 extern SPI_HandleTypeDef hspi3;
 
 /**
- * @brief This function handles TIM12 global interrupt.
+ * @brief This function handles TIM15 global interrupt.
  */
-void TIM12_IRQHandler(void)
+void TIM1_BRK_TIM15_IRQHandler(void)
 {
-    HAL_TIM_IRQHandler(&htim12);
+    HAL_TIM_IRQHandler(&time_base_tim_hndl);
 }
 
 /**
  * @brief This function handles DMA1 channel3 global interrupt.
  */
-extern DMA_HandleTypeDef hdma_spi1_tx;
+extern DMA_HandleTypeDef hdma_spi2_tx;
 void DMA1_Channel3_IRQHandler(void)
 {
-    HAL_DMA_IRQHandler(&hdma_spi1_tx);
+    HAL_DMA_IRQHandler(&hdma_spi2_tx);
 }
 
-extern DMA_HandleTypeDef hdma_spi1_rx;
+extern DMA_HandleTypeDef hdma_spi2_rx;
 void DMA1_Channel2_IRQHandler(void)
 {
-    SPI1_DMA_IRQ_handler();
+    SPI2_DMA_IRQ_handler();
 }
 
-void SPI1_IRQHandler(void)
+void SPI2_IRQHandler(void)
 {
-    HAL_SPI_IRQHandler(&hspi1);
+    HAL_SPI_IRQHandler(&hspi2);
 }
 
 void SPI3_IRQHandler(void)
@@ -103,14 +104,15 @@ void SPI3_IRQHandler(void)
     HAL_SPI_IRQHandler(&hspi3);
 }
 
-extern DMA_HandleTypeDef hdma_dac1_ch1;
+extern DMA_HandleTypeDef hdma_dac1_ch2;
 void DMA2_Channel3_IRQHandler()
 {
-    HAL_DMA_IRQHandler(&hdma_dac1_ch1);
+    HAL_DMA_IRQHandler(&hdma_dac1_ch2);
 }
 
 extern I2C_HandleTypeDef hi2c1;
 void I2C1_EV_IRQHandler(void)
 {
-  HAL_I2C_EV_IRQHandler(&hi2c1);
+    HAL_I2C_EV_IRQHandler(&hi2c1);
 }
+

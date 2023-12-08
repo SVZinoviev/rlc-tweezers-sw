@@ -4,11 +4,11 @@
 #include "ext_interrupts.h"
 
 #include "ic-drivers/ads127l11/ads127l11.h"
-#include "stm32f3xx_it.h"
+#include "stm32g4xx_it.h"
 #include "FreeRTOS.h"
 #include "task.h"
 
-#define ADC_EXT_INTERRUPT_LINE 15
+#define ADC_EXT_INTERRUPT_LINE 11
 
 #define ADS127L11_DATA_WORDS_COUNT          3
 #define ADS127L11_LOWEST_DATA_RATE_SPS      10000
@@ -30,7 +30,7 @@ int adc_init(void)
     ads127l11.cs_pin_control = GPIO_set_ads127l11_cs_pin;
     ads127l11.drdy_pin_get_state = GPIO_get_ads127l11_drdy_pin;
     ads127l11.reset_pin_control = GPIO_set_ads127l11_reset_pin;
-    ads127l11.spi_transmit_receive = SPI1_transmit_receive;
+    ads127l11.spi_transmit_receive = SPI2_transmit_receive;
     ads127l11.start_conv_pin_control = NULL;
 
     ads127l11_init(&ads127l11);
@@ -120,7 +120,7 @@ static void adc_data_ready_handler(void)
     BaseType_t higher_prio_task_woken = pdFALSE;
 
     if(collect_request.words_count != 0) {
-        SPI1_fast_rx_request(collect_request.p_buffer, ADS127L11_DATA_WORDS_COUNT, GPIO_set_ads127l11_cs_pin);
+        SPI2_fast_rx_request(collect_request.p_buffer, ADS127L11_DATA_WORDS_COUNT, GPIO_set_ads127l11_cs_pin);
         collect_request.p_buffer += 3;
         collect_request.words_count--;
     } else {

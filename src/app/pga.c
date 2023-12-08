@@ -31,10 +31,12 @@ static uint8_t pga_mux_switches_lut[] = {
     PGA_MUX_DIS_SWITCHES
 };
 
+static void adg714_reset_dummy(bool n);
+
 static struct adg714_interface adg714 = {
     SPI3_transmit_receive,
     GPIO_set_adg714_sync_pin,
-    GPIO_set_adg714_reset_pin};
+    adg714_reset_dummy};
 
 void pga_init(void)
 {
@@ -49,4 +51,9 @@ void pga_set_gain(enum pga_gains gain)
 void pga_set_mux(enum pga_mux mux)
 {
     adg714_set_switches_group(PGA_MUX_SWITCHES_GROUP, pga_mux_switches_lut[mux]);
+}
+
+static void adg714_reset_dummy(bool n)
+{
+    (void)n;
 }
