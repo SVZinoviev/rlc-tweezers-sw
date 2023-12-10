@@ -29,6 +29,7 @@ int main(void)
 
     __HAL_RCC_SYSCFG_CLK_ENABLE();
     __HAL_RCC_PWR_CLK_ENABLE();
+    HAL_PWREx_DisableUCPDDeadBattery();
 
     HAL_NVIC_SetPriorityGrouping(NVIC_PRIORITYGROUP_4);
     HAL_NVIC_SetPriority(PendSV_IRQn, 15, 0);
