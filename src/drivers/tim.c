@@ -6,7 +6,14 @@ static TIM_HandleTypeDef htim3;
 
 static uint32_t periods[] = {3999, 399, 39};
 
-/* TIM2 init function */
+/**
+ * @brief Timings for the DAC and ADC sampling enable are done by two cascaded timers.
+ * @brief First timer (TIM2) produces TRGO signal for the DAC.
+ * @brief Second timer (TIM3) is connected to the first timer TRGO as a clock source.
+ * @brief Second timer is set to generate a delay between wave generation start and ADC enabling.
+ * @brief This delay allows to analog part to stabilize and then outpus signal can be sampled by the ADC.
+ * 
+ */
 void TIM_timing_gen_init(void)
 {
     TIM_ClockConfigTypeDef sClockSourceConfig = {0};
@@ -14,10 +21,10 @@ void TIM_timing_gen_init(void)
     TIM_OC_InitTypeDef sConfigOC = {0};
 
     htim2.Instance = TIM2;
-    htim2.Init.Prescaler = 0;
+    htim2.Init.Prescaler = 1;
     htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
     htim2.Init.Period = 399;
-    htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV2;
+    htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
     htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
     if (HAL_TIM_Base_Init(&htim2) != HAL_OK)
     {
@@ -28,9 +35,14 @@ void TIM_timing_gen_init(void)
     {
         error_handler();
     }
-    sMasterConfig.MasterOutputTrigger = TIM_TRGO_OC1REF;
+    sMasterConfig.MasterOutputTrigger = TIM_TRGO_UPDATE;
     sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
     if (HAL_TIMEx_MasterConfigSynchronization(&htim2, &sMasterConfig) != HAL_OK)
+    {
+        error_handler();
+    }
+
+    if (HAL_TIM_OC_Init(&htim2) != HAL_OK)
     {
         error_handler();
     }
@@ -82,6 +94,14 @@ void TIM_timing_gen_init(void)
     HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
 }
 
+
+/**
+ * @brief Setting timing generator frequency from pre-defined one's.
+ * @brief These frequencies are multiple of a kHz and DAC wave points count.
+ * @brief DAC points num is 128, so freq's are 128, 1280, 12800 kHz to produce 100, 1000, 10000 Hz signals
+ * 
+ * @param freq - freq code
+ */
 void TIM_timing_gen_set_frequency(enum timing_gen_freq freq)
 {
     uint32_t period = periods[freq];
@@ -107,6 +127,10 @@ void TIM_timing_gen_set_frequency(enum timing_gen_freq freq)
     // htim2.Instance->CR1 |= TIM_CR1_CEN;
 }
 
+/**
+ * @brief Stops the timers and update it's registers
+ * 
+ */
 void TIM_timing_gen_stop(void)
 {
     htim2.Instance->CR1 &= ~TIM_CR1_CEN;
@@ -115,6 +139,10 @@ void TIM_timing_gen_stop(void)
     htim3.Instance->EGR |= TIM_EGR_UG;
 }
 
+/**
+ * @brief Enables the timers to produce timing pulses
+ * 
+ */
 void TIM_timing_gen_start(void)
 {
     htim3.Instance->CR1 |= TIM_CR1_CEN;
