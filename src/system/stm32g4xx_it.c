@@ -83,7 +83,7 @@ void TIM1_BRK_TIM15_IRQHandler(void)
  * @brief This function handles DMA1 channel3 global interrupt.
  */
 extern DMA_HandleTypeDef hdma_spi2_tx;
-void DMA1_Channel3_IRQHandler(void)
+void DMA1_Channel1_IRQHandler(void)
 {
     HAL_DMA_IRQHandler(&hdma_spi2_tx);
 }
@@ -105,7 +105,7 @@ void SPI3_IRQHandler(void)
 }
 
 extern DMA_HandleTypeDef hdma_dac1_ch2;
-void DMA2_Channel3_IRQHandler()
+void DMA2_Channel1_IRQHandler()
 {
     HAL_DMA_IRQHandler(&hdma_dac1_ch2);
 }
