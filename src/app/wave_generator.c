@@ -101,15 +101,15 @@ void wave_generator_set_frequency_Hz(uint16_t freq_Hz)
 void wave_generator_stop(void)
 {
     TIM_timing_gen_stop();
-    DAC1_stop();
-    DAC1_set(DAC_MAX / 2);
+    DAC1_DMA_ch2_stop();
+    DAC1_ch2_set(DAC_MAX / 2);
 }
 
 void wave_generator_start(void)
 {
-    DAC1_stop();
+    DAC1_DMA_ch2_stop();
     TIM_timing_gen_stop();
 
-    DAC1_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
+    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
     TIM_timing_gen_start();
 }

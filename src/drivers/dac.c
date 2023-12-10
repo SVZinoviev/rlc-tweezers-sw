@@ -2,11 +2,16 @@
 #include "system_error.h"
 #include <math.h>
 
+#define WAVEGEN_DAC_CHANNEL DAC_CHANNEL_2
+
 DAC_HandleTypeDef hdac1;
 DMA_HandleTypeDef hdma_dac1_ch2;
 static DAC_ChannelConfTypeDef sConfig = {0};
 
-/* DAC1 init function */
+/**
+ * @brief DAC1 init function. Call before using the DAC1 functions.
+ * 
+ */
 void DAC1_Init(void)
 {
     /** DAC Initialization
@@ -19,41 +24,63 @@ void DAC1_Init(void)
 
     /** DAC channel OUT1 config
      */
+    sConfig.DAC_HighFrequency = DAC_HIGH_FREQUENCY_INTERFACE_MODE_AUTOMATIC;
+    sConfig.DAC_DMADoubleDataMode = DISABLE;
+    sConfig.DAC_SignedFormat = DISABLE;
+    sConfig.DAC_SampleAndHold = DAC_SAMPLEANDHOLD_DISABLE;
+    sConfig.DAC_UserTrimming = DAC_TRIMMING_FACTORY;
     sConfig.DAC_Trigger = DAC_TRIGGER_T2_TRGO;
+    sConfig.DAC_Trigger2 = DAC_TRIGGER_NONE;
     sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
     sConfig.DAC_ConnectOnChipPeripheral = DAC_CHIPCONNECT_EXTERNAL;
-    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_2) != HAL_OK)
+    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, WAVEGEN_DAC_CHANNEL) != HAL_OK)
     {
         error_handler();
     }
 }
 
-void DAC1_start(uint32_t *dac_wave_array, uint32_t points_count)
+/**
+ * @brief Start to generate wave throught a DMA on channel 1.
+ * @brief DAC should be triggered by a TIM2 TRGO
+ * 
+ * @param dac_wave_array - pointer to the array that holds the samples.
+ * @param points_count - size in samples.
+ */
+void DAC1_DMA_ch2_start(uint32_t *dac_wave_array, uint32_t points_count)
 {
     sConfig.DAC_Trigger = DAC_TRIGGER_T2_TRGO;
-    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_2) != HAL_OK)
+    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, WAVEGEN_DAC_CHANNEL) != HAL_OK)
     {
         error_handler();
     }
 
-    HAL_DAC_Start_DMA(&hdac1, DAC_CHANNEL_2, dac_wave_array, points_count, DAC_ALIGN_12B_R);
+    HAL_DAC_Start_DMA(&hdac1, WAVEGEN_DAC_CHANNEL, dac_wave_array, points_count, DAC_ALIGN_12B_R);
 }
 
-void DAC1_stop(void)
+/**
+ * @brief Correctly stops DMA transactions to the DAC.
+ * 
+ */
+void DAC1_DMA_ch2_stop(void)
 {
-    HAL_DAC_Stop_DMA(&hdac1, DAC_CHANNEL_2);
+    HAL_DAC_Stop_DMA(&hdac1, WAVEGEN_DAC_CHANNEL);
 }
 
-void DAC1_set(uint16_t val)
+/**
+ * @brief Sets up constant voltage on the DAC1 ch1
+ * @brief Before calling ensure that DAC is not used by the DMA.
+ * @param val 
+ */
+void DAC1_ch2_set(uint16_t val)
 {
     sConfig.DAC_Trigger = DAC_TRIGGER_SOFTWARE;
-    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, DAC_CHANNEL_2) != HAL_OK)
+    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, WAVEGEN_DAC_CHANNEL) != HAL_OK)
     {
         error_handler();
     }
 
-    HAL_DAC_SetValue(&hdac1, DAC_CHANNEL_2, DAC_ALIGN_12B_R, val & 0xFFF);
-    HAL_DAC_Start(&hdac1, DAC_CHANNEL_2);
+    HAL_DAC_SetValue(&hdac1, WAVEGEN_DAC_CHANNEL, DAC_ALIGN_12B_R, val & 0xFFF);
+    HAL_DAC_Start(&hdac1, WAVEGEN_DAC_CHANNEL);
 }
 
 void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
@@ -63,23 +90,25 @@ void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
     {
         /* DAC1 clock enable */
         __HAL_RCC_DAC1_CLK_ENABLE();
-
+        __HAL_RCC_DMA2_CLK_ENABLE();
         __HAL_RCC_GPIOA_CLK_ENABLE();
+
         /**DAC1 GPIO Configuration
-        PA4     ------> DAC1_OUT1
-        */
+         * CH2 on PA5
+         */
         GPIO_InitStruct.Pin = GPIO_PIN_5;
         GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
         GPIO_InitStruct.Pull = GPIO_NOPULL;
         HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
         /* DAC1 DMA Init */
-        /* DAC1_CH1 Init */
-        hdma_dac1_ch2.Instance = DMA2_Channel3;
+        /* DAC1_CH2 Init */
+        hdma_dac1_ch2.Instance = DMA2_Channel1;
+        hdma_dac1_ch2.Init.Request = DMA_REQUEST_DAC1_CHANNEL2;
         hdma_dac1_ch2.Init.Direction = DMA_MEMORY_TO_PERIPH;
         hdma_dac1_ch2.Init.PeriphInc = DMA_PINC_DISABLE;
         hdma_dac1_ch2.Init.MemInc = DMA_MINC_ENABLE;
-        hdma_dac1_ch2.Init.PeriphDataAlignment = DMA_PDATAALIGN_HALFWORD;
+        hdma_dac1_ch2.Init.PeriphDataAlignment = DMA_PDATAALIGN_WORD;
         hdma_dac1_ch2.Init.MemDataAlignment = DMA_MDATAALIGN_WORD;
         hdma_dac1_ch2.Init.Mode = DMA_CIRCULAR;
         hdma_dac1_ch2.Init.Priority = DMA_PRIORITY_LOW;
@@ -88,7 +117,7 @@ void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
             error_handler();
         }
 
-        __HAL_LINKDMA(dacHandle, DMA_Handle1, hdma_dac1_ch2);
+        __HAL_LINKDMA(dacHandle, DMA_Handle2, hdma_dac1_ch2);
     }
 }
 
