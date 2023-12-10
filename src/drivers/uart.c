@@ -33,6 +33,21 @@ void USART1_init(void)
         error_handler();
     }
 
+    if (HAL_UARTEx_SetTxFifoThreshold(&huart1, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
+    {
+        error_handler();
+    }
+
+    if (HAL_UARTEx_SetRxFifoThreshold(&huart1, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
+    {
+        error_handler();
+    }
+
+    if (HAL_UARTEx_DisableFifoMode(&huart1) != HAL_OK)
+    {
+        error_handler();
+    }
+
     uart1_mutex = xSemaphoreCreateMutex();
     usart1_rx_queue = xQueueCreate(100, 1);
 
@@ -140,10 +155,7 @@ void HAL_UART_MspInit(UART_HandleTypeDef *uartHandle)
         __HAL_RCC_USART1_CLK_ENABLE();
 
         __HAL_RCC_GPIOA_CLK_ENABLE();
-        /**USART1 GPIO Configuration
-        PA9     ------> USART1_TX
-        PA10    ------> USART1_RX
-        */
+
         GPIO_InitStruct.Pin = USART1_PINS;
         GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
         GPIO_InitStruct.Pull = GPIO_PULLUP;
