@@ -26,9 +26,9 @@ void SPI2_init(void)
   hspi2.Init.Direction = SPI_DIRECTION_2LINES;
   hspi2.Init.DataSize = SPI_DATASIZE_8BIT;
   hspi2.Init.CLKPolarity = SPI_POLARITY_LOW;
-  hspi2.Init.CLKPhase = SPI_PHASE_1EDGE;
+  hspi2.Init.CLKPhase = SPI_PHASE_2EDGE;
   hspi2.Init.NSS = SPI_NSS_SOFT;
-  hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_4;
+  hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_8;
   hspi2.Init.FirstBit = SPI_FIRSTBIT_MSB;
   hspi2.Init.TIMode = SPI_TIMODE_DISABLE;
   hspi2.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
@@ -126,14 +126,14 @@ void SPI2_fast_rx_request(uint8_t *rx_buffer, uint32_t len, void (*cs_control)(b
     hdma_spi2_rx.Instance->CPAR = (uint32_t)&hspi2.Instance->DR;
     hdma_spi2_rx.Instance->CMAR = (uint32_t)rx_buffer;
     hdma_spi2_rx.Instance->CCR |= DMA_IT_TC;
-    hdma_spi2_rx.Instance->CCR |= DMA_CCR_EN | DMA_IT_TE;
+    hdma_spi2_rx.Instance->CCR |= DMA_CCR_EN;
 
     hdma_spi2_tx.DmaBaseAddress->IFCR = (DMA_FLAG_GL1 << hdma_spi2_tx.ChannelIndex);
     hdma_spi2_tx.Instance->CNDTR = len;
     hdma_spi2_tx.Instance->CCR &= ~DMA_CCR_MINC;
     hdma_spi2_tx.Instance->CPAR = (uint32_t)&hspi2.Instance->DR;
     hdma_spi2_tx.Instance->CMAR = (uint32_t)&dummy_tx;
-    hdma_spi2_tx.Instance->CCR |= DMA_IT_TC | DMA_CCR_EN | DMA_IT_TE;
+    hdma_spi2_tx.Instance->CCR |=  DMA_CCR_EN;
 
     __HAL_SPI_ENABLE(&hspi2);
     SET_BIT(hspi2.Instance->CR2, SPI_CR2_RXDMAEN);
@@ -174,7 +174,7 @@ void SPI3_init(void)
     hspi3.Init.CLKPolarity = SPI_POLARITY_LOW;
     hspi3.Init.CLKPhase = SPI_PHASE_2EDGE;
     hspi3.Init.NSS = SPI_NSS_SOFT;
-    hspi3.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_256;
+    hspi3.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16;
     hspi3.Init.FirstBit = SPI_FIRSTBIT_MSB;
     hspi3.Init.TIMode = SPI_TIMODE_DISABLE;
     hspi3.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
@@ -219,7 +219,7 @@ void HAL_SPI_MspInit(SPI_HandleTypeDef *spiHandle)
         hdma_spi2_rx.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
         hdma_spi2_rx.Init.MemDataAlignment = DMA_MDATAALIGN_BYTE;
         hdma_spi2_rx.Init.Mode = DMA_NORMAL;
-        hdma_spi2_rx.Init.Priority = DMA_PRIORITY_LOW;
+        hdma_spi2_rx.Init.Priority = DMA_PRIORITY_HIGH;
         if (HAL_DMA_Init(&hdma_spi2_rx) != HAL_OK)
         {
             error_handler();
@@ -236,7 +236,7 @@ void HAL_SPI_MspInit(SPI_HandleTypeDef *spiHandle)
         hdma_spi2_tx.Init.PeriphDataAlignment = DMA_PDATAALIGN_BYTE;
         hdma_spi2_tx.Init.MemDataAlignment = DMA_MDATAALIGN_BYTE;
         hdma_spi2_tx.Init.Mode = DMA_NORMAL;
-        hdma_spi2_tx.Init.Priority = DMA_PRIORITY_LOW;
+        hdma_spi2_tx.Init.Priority = DMA_PRIORITY_HIGH;
         if (HAL_DMA_Init(&hdma_spi2_tx) != HAL_OK)
         {
             error_handler();
