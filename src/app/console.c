@@ -45,12 +45,14 @@ static void freq_cb(int argc, char* argv[]);
 static void mode_cb(int argc, char* argv[]);
 static void impedance_cb(int argc, char* argv[]);
 static void calibrate_cb(int argc, char* argv[]);
+static void calibrate_ph_cb(int argc, char* argv[]);
 static void filter_set_cb(int argc, char* argv[]);
 static struct console_command_s cmd_list[] = { {.name = "range", .cb = range_cb},
                                                {.name = "freq", .cb = freq_cb},
                                                {.name = "mode", .cb = mode_cb},
                                                {.name = "impedance", .cb = impedance_cb},
                                                {.name = "calibrate", .cb = calibrate_cb},
+                                               {.name = "calibrate-ph", .cb = calibrate_ph_cb},
                                                {.name = "filt", .cb = filter_set_cb},
                                                {.name = NULL, .cb = NULL} };
 
@@ -282,12 +284,39 @@ static void calibrate_cb(int argc, char* argv[])
     }
 
     msg.p_data = &cmd;
-    msg.len = DISP_TOPIC_CMD_SIZE;
+    msg.len = MEASUREMENT_TOPIC_CMD_SIZE;
     topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
     return;
 
 err_exit:
     PUSH_STRING("Usage: calibrate <o|c>");
+}
+
+static void calibrate_ph_cb(int argc, char* argv[])
+{
+    struct topic_message_s msg;
+    struct measurement_cmd_topic_s cmd;
+    char *str = argv[1];
+
+    if(argc != 2) {
+        goto err_exit;
+    }
+
+    if(str[0] == 'u') {
+        cmd.data.cmd_code = MEAS_CMD_CODE_CALIBRATE_VOLT_PHASE;
+    } else if(str[0] == 'i') {
+        cmd.data.cmd_code = MEAS_CMD_CODE_CALIBRATE_CURRENT_PHASE;
+    } else {
+        goto err_exit;
+    }
+
+    msg.p_data = &cmd;
+    msg.len = MEASUREMENT_TOPIC_CMD_SIZE;
+    topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
+    return;
+
+err_exit:
+    PUSH_STRING("Usage: calibrate-ph <u|i>");
 }
 
 static void filter_set_cb(int argc, char* argv[])
