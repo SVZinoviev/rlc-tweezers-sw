@@ -63,7 +63,14 @@ void DAC1_DMA_ch2_start(uint32_t *dac_wave_array, uint32_t points_count)
  */
 void DAC1_DMA_ch2_stop(void)
 {
-    HAL_DAC_Stop_DMA(&hdac1, WAVEGEN_DAC_CHANNEL);
+    hdac1.Instance->CR &= ~(DAC_CR_DMAEN1 << (WAVEGEN_DAC_CHANNEL & 0x10UL));
+    __HAL_DAC_DISABLE(&hdac1, WAVEGEN_DAC_CHANNEL);
+
+    HAL_DMA_Abort(hdac1.DMA_Handle2);
+
+    /* Disable the DAC DMA underrun interrupt */
+    __HAL_DAC_DISABLE_IT(&hdac1, DAC_IT_DMAUDR1);
+    hdac1.State = HAL_DAC_STATE_READY;
 }
 
 /**
