@@ -61,6 +61,7 @@ void wave_generator_init(void)
 
     TIM_timing_gen_init();
     TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_1280kHz);
+    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
 }
 
 void wave_generator_set_frequency_10kHz(void)
@@ -80,6 +81,7 @@ void wave_generator_set_frequency_100Hz(void)
 
 void wave_generator_set_frequency_Hz(uint16_t freq_Hz)
 {
+    DAC1_DMA_ch2_stop();
     switch(freq_Hz) {
         case 100:
             TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_12800Hz);
@@ -96,20 +98,15 @@ void wave_generator_set_frequency_Hz(uint16_t freq_Hz)
             GPIO_set_filter_low_freq(0);
         break;
     }
+    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
 }
 
 void wave_generator_stop(void)
 {
     TIM_timing_gen_stop();
-    DAC1_DMA_ch2_stop();
-    DAC1_ch2_set(DAC_MAX / 2);
 }
 
 void wave_generator_start(void)
 {
-    DAC1_DMA_ch2_stop();
-    TIM_timing_gen_stop();
-
-    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
     TIM_timing_gen_start();
 }

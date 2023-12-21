@@ -3,6 +3,7 @@
 
 static TIM_HandleTypeDef htim2;
 static TIM_HandleTypeDef htim3;
+static TIM_HandleTypeDef htim4;
 
 static uint32_t periods[] = {3999, 399, 39};
 
@@ -47,11 +48,27 @@ void TIM_timing_gen_init(void)
         error_handler();
     }
 
-    sConfigOC.OCMode = TIM_OCMODE_PWM1;
-    sConfigOC.Pulse = htim2.Init.Period / 2;
-    sConfigOC.OCPolarity = TIM_OCPOLARITY_HIGH;
-    sConfigOC.OCFastMode = TIM_OCFAST_DISABLE;
-    if (HAL_TIM_OC_ConfigChannel(&htim2, &sConfigOC, TIM_CHANNEL_1) != HAL_OK)
+    // TIM4 - counts full periods
+    htim4.Instance = TIM4;
+    htim4.Init.Prescaler = 0;
+    htim4.Init.CounterMode = TIM_COUNTERMODE_UP;
+    htim4.Init.Period = 127; 
+    htim4.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+    htim4.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_ENABLE;
+    if (HAL_TIM_Base_Init(&htim4) != HAL_OK)
+    {
+        error_handler();
+    }
+
+    sClockSourceConfig.ClockSource = TIM_CLOCKSOURCE_ITR1;
+    if(HAL_TIM_ConfigClockSource(&htim4, &sClockSourceConfig) != HAL_OK)
+    {
+        error_handler();
+    }
+
+    sMasterConfig.MasterOutputTrigger = TIM_TRGO_UPDATE;
+    sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+    if (HAL_TIMEx_MasterConfigSynchronization(&htim4, &sMasterConfig) != HAL_OK)
     {
         error_handler();
     }
@@ -59,7 +76,7 @@ void TIM_timing_gen_init(void)
     // TIMER3
     // Needs for the delayed ADC start.
     htim3.Instance = TIM3;
-    htim3.Init.Prescaler = 128;
+    htim3.Init.Prescaler = 0;
     htim3.Init.CounterMode = TIM_COUNTERMODE_UP;
     htim3.Init.Period = 65535; 
     htim3.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
@@ -69,7 +86,7 @@ void TIM_timing_gen_init(void)
         error_handler();
     }
 
-    sClockSourceConfig.ClockSource = TIM_CLOCKSOURCE_ITR1;
+    sClockSourceConfig.ClockSource = TIM_CLOCKSOURCE_ITR3;
     if(HAL_TIM_ConfigClockSource(&htim3, &sClockSourceConfig) != HAL_OK)
     {
         error_handler();
@@ -87,11 +104,14 @@ void TIM_timing_gen_init(void)
     // Prevent reloading
     htim3.Instance->CR1 |= TIM_CR1_OPM;
 
+
+    // Timers start
+    HAL_TIM_Base_Start(&htim4);
+
     HAL_TIM_Base_Start(&htim3);
     HAL_TIM_PWM_Start(&htim3, TIM_CHANNEL_4);
 
     HAL_TIM_Base_Start(&htim2);
-    HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
 }
 
 
@@ -112,19 +132,13 @@ void TIM_timing_gen_set_frequency(enum timing_gen_freq freq)
     htim2.Instance->EGR |= TIM_EGR_UG;
     htim3.Instance->EGR |= TIM_EGR_UG;
 
-    // Load periods to be sure that stabilization period on TIM4
-    // will not be so large for low frequencies
-    // 4000 / period - because 51.2 MHz / 40 = 1.28 MHz, with 128 DAC pts gives 10 kHz output signal
-    // For stabilizing let's say 100 periods.
-    // For 1 kHz 20 periods
-    // For 100 Hz 2 periods, to be on the safe side let's add more periods.
+    // Stabilizaion is 2 periods only - for low frequencies.
     htim2.Instance->ARR = period;
     htim2.Instance->CNT = 0;
-    htim2.Instance->CCR1 = period / 2; // For the filter
-    htim3.Instance->CCR1 = (4000 / (period + 1)) + 4;
+    htim3.Instance->CCR1 = 2;
 
-    // htim4.Instance->CR1 |= TIM_CR1_CEN;
-    // htim2.Instance->CR1 |= TIM_CR1_CEN;
+    htim2.Instance->CR1 |= TIM_CR1_CEN;
+    htim3.Instance->CR1 |= TIM_CR1_CEN;
 }
 
 /**
@@ -133,9 +147,7 @@ void TIM_timing_gen_set_frequency(enum timing_gen_freq freq)
  */
 void TIM_timing_gen_stop(void)
 {
-    htim2.Instance->CR1 &= ~TIM_CR1_CEN;
     htim3.Instance->CR1 &= ~TIM_CR1_CEN;
-    htim2.Instance->EGR |= TIM_EGR_UG;
     htim3.Instance->EGR |= TIM_EGR_UG;
 }
 
@@ -145,8 +157,8 @@ void TIM_timing_gen_stop(void)
  */
 void TIM_timing_gen_start(void)
 {
+    htim3.Instance->EGR |= TIM_EGR_UG;
     htim3.Instance->CR1 |= TIM_CR1_CEN;
-    htim2.Instance->CR1 |= TIM_CR1_CEN;
 }
 
 void HAL_TIM_Base_MspInit(TIM_HandleTypeDef *tim_baseHandle)
@@ -171,6 +183,8 @@ void HAL_TIM_Base_MspInit(TIM_HandleTypeDef *tim_baseHandle)
         GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
         GPIO_InitStruct.Alternate = GPIO_AF2_TIM3;
         HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+    } else if(tim_baseHandle->Instance == TIM4) {
+        __HAL_RCC_TIM4_CLK_ENABLE();
     }
 }
 
@@ -191,5 +205,7 @@ void HAL_TIM_Base_MspDeInit(TIM_HandleTypeDef *tim_baseHandle)
         PB1     ------> TIM4_CH1
         */
         HAL_GPIO_DeInit(GPIOB, GPIO_PIN_1);
+    } else if(tim_baseHandle->Instance == TIM4) {
+        __HAL_RCC_TIM4_CLK_DISABLE();
     }
 }
