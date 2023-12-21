@@ -4,7 +4,7 @@
 #include <stdint.h>
 
 #define WAVEGEN_MAX_AMPLITUDE_mV 1000
-#define WAVEGEN_REF_mV           3300
+#define WAVEGEN_REF_mV           3000
 
 void wave_generator_init(void);
 void wave_generator_stop(void);
