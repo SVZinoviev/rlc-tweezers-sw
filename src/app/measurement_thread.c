@@ -20,28 +20,16 @@ static StackType_t measurement_task_stack[configMINIMAL_STACK_SIZE * 4];
 
 // Measurement calcs related
 // Samples per measurement
-#define ELEMENTS 100
+#define ELEMENTS 2000
 #define Rr       1600
-static uint8_t raw_data_i_array[3 * ELEMENTS];
-static uint8_t raw_data_u_array[3 * ELEMENTS];
-static struct meas_data_24bit_s raw_data;
+static int32_t raw_data_i_array[ELEMENTS];
+static int32_t raw_data_u_array[ELEMENTS];
+static struct meas_data_s raw_data;
 static struct impedance_ui_comp_s complex_ui_filtered;
 static double complex complex_measurement;
 static struct calibration_set_s calibration = {
     .Zshorted = 0.0 + 0.0 * I,
     .Zopened = 1000000000.0 + 0.0 * I };
-
-// 24bit conversion
-static union {
-    int32_t i32;
-
-    struct {
-        uint8_t padding; // padding
-        uint8_t low;
-        uint8_t middle;
-        uint8_t high;
-    }bytes;
-} i24_to_i32;
 
 // Ranges
 struct range_Kx {
@@ -64,10 +52,10 @@ static struct range_Kx ranges[] = {
 #define RANGE_MAX (sizeof(ranges) / sizeof(struct range_Kx))
 
 // Measurements params
-static float filt_k = 0.5;
-static uint8_t range = 2; // Initial range Ku = 1, Ki = 1
+static float filt_k = 1.0;
+static uint8_t range = 3; // Initial range Ku = 1, Ki = 1
 static bool is_autorange_enabled = false;
-static uint16_t freq = 1000;
+static uint16_t freq = 10000;
 static float phase_i = 0, phase_u = 0;
 
 // Autorange
@@ -89,13 +77,16 @@ static void parse_commands(void)
         switch (cmd.data.cmd_code) {
             case MEAS_CMD_CODE_FREQ100:
                 freq = 100;
+                wave_generator_set_frequency_Hz(freq);
                 break;
             case MEAS_CMD_CODE_FREQ1k:
                 freq = 1000;
+                wave_generator_set_frequency_Hz(freq);
                 break;
 
             case MEAS_CMD_CODE_FREQ10k:
                 freq = 10000;
+                wave_generator_set_frequency_Hz(freq);
                 break;
 
             case MEAS_CMD_CODE_RANGE_1:
@@ -114,8 +105,8 @@ static void parse_commands(void)
                 break;
 
             case MEAS_CMD_CODE_CALIBRATE_VOLT_PHASE:
-                raw_data.raw24bit_data = raw_data_u_array;
-                impedance_calc_im_re_24bit(&raw_data, &complex_measurement, 0);
+                raw_data.raw_data = raw_data_u_array;
+                impedance_calc_im_re(&raw_data, &complex_measurement, 0);
                 phase_u = carg(complex_measurement);
                 console_logger_message(LOG_LVL_HIGH, "MSRMT", "Volt Im: %f Re: %f Ph: %f",
                     cimag(complex_measurement),
@@ -124,8 +115,8 @@ static void parse_commands(void)
                 break;
 
             case MEAS_CMD_CODE_CALIBRATE_CURRENT_PHASE:
-                raw_data.raw24bit_data = raw_data_i_array;
-                impedance_calc_im_re_24bit(&raw_data, &complex_measurement, 0);
+                raw_data.raw_data = raw_data_i_array;
+                impedance_calc_im_re(&raw_data, &complex_measurement, 0);
                 phase_i = carg(complex_measurement);
                 console_logger_message(LOG_LVL_HIGH, "MSRMT", "Current Im: %f Re: %f Ph: %f",
                     cimag(complex_measurement),
@@ -153,22 +144,13 @@ static void parse_commands(void)
     }
 }
 
-static int32_t find_max_in_24bit_array(uint8_t* raw24_data, size_t array_size)
+static int32_t find_max_in_raw_array(int32_t* raw_data, size_t array_size)
 {
-    size_t raw_index = 0;
     int32_t max = INT32_MIN;
 
     for (int i = 0; i < array_size; i++) {
-        raw_index = i * 3;
-
-        i24_to_i32.bytes.low = raw24_data[raw_index + 2];
-        i24_to_i32.bytes.middle = raw24_data[raw_index + 1];
-        i24_to_i32.bytes.high = raw24_data[raw_index];
-
-        i24_to_i32.i32 >>= 8;
-
-        if (max < i24_to_i32.i32) {
-            max = i24_to_i32.i32;
+        if (max < raw_data[i]) {
+            max = raw_data[i];
         }
     }
 
@@ -183,10 +165,11 @@ static void on_cmd_data_cb(struct topic_message_s* msg)
 static void measure_i(void)
 {
     pga_set_gain(PGA_GAIN_1);
-    vTaskDelay(2);
+    vTaskDelay(1);
     pga_set_mux(PGA_MUX_I);
-    vTaskDelay(4);
+    vTaskDelay(1);
     pga_set_gain(ranges[range].Gi);
+    vTaskDelay(10);
 
     wave_generator_start();
     adc_data_collect(raw_data_i_array, ELEMENTS);
@@ -196,10 +179,11 @@ static void measure_i(void)
 static void measure_u(void)
 {
     pga_set_gain(PGA_GAIN_1);
-    vTaskDelay(2);
+    vTaskDelay(1);
     pga_set_mux(PGA_MUX_U);
-    vTaskDelay(4);
+    vTaskDelay(1);
     pga_set_gain(ranges[range].Gu);
+    vTaskDelay(10);
 
     wave_generator_start();
     adc_data_collect(raw_data_u_array, ELEMENTS);
@@ -222,16 +206,16 @@ static void measurement_thread_func(void* arg)
     pga_set_mux(PGA_MUX_U);
 
     adc_init();
-    adc_set_sampling_rate(ADC_SAMPLING_RATE_100kHz);
+    adc_set_sampling_rate(ADC_SAMPLING_RATE_50kHz);
 
     topics_subscribe(MEASUREMENT_TOPIC_CMD_NAME, &cmd_topic, on_cmd_data_cb);
 
     raw_data.samples_count = ELEMENTS;
 
+    wave_generator_set_frequency_Hz(freq);
+
     while (1) {
         parse_commands();
-
-        wave_generator_set_frequency_Hz(freq);
 
         // Measure U
         measure_u();
@@ -239,18 +223,18 @@ static void measurement_thread_func(void* arg)
         // Measure I
         measure_i();
 
-        raw_data.samples_per_repiod = 100000 / freq;
+        raw_data.samples_per_repiod = 50000 / freq;
 
         // Calculate Complex Voltage components, filter
-        raw_data.raw24bit_data = raw_data_u_array;
-        impedance_calc_im_re_24bit(&raw_data, &complex_measurement, phase_u);
-        u_max = find_max_in_24bit_array(raw_data_u_array, ELEMENTS);
+        raw_data.raw_data = raw_data_u_array;
+        impedance_calc_im_re(&raw_data, &complex_measurement, phase_u);
+        u_max = find_max_in_raw_array(raw_data_u_array, ELEMENTS);
         filter(&complex_ui_filtered.voltage, complex_measurement * ranges[range].Ku, filt_k);
 
         // Calculate Complex Current components, filter
-        raw_data.raw24bit_data = raw_data_i_array;
-        impedance_calc_im_re_24bit(&raw_data, &complex_measurement, phase_i);
-        i_max = find_max_in_24bit_array(raw_data_i_array, ELEMENTS);
+        raw_data.raw_data = raw_data_i_array;
+        impedance_calc_im_re(&raw_data, &complex_measurement, phase_i);
+        i_max = find_max_in_raw_array(raw_data_i_array, ELEMENTS);
         filter(&complex_ui_filtered.current, complex_measurement * ranges[range].Ki, filt_k);
 
         // Calc
