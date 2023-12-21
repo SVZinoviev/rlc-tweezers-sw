@@ -54,7 +54,7 @@ struct range_s {
     const char *fmt_string;
 };
 
-static struct range_s ranges[] = {
+static const struct range_s ranges[] = {
     {.from = 0,          .to = 99.99E-12F, .fmt_string = "% 6.2f p%s", .multiplier = 1E12F}, // pico
     {.from = 99.99E-12F, .to = 999.9E-12F, .fmt_string = "% 5.1f p%s", .multiplier = 1E12F}, // pico
     {.from = 999.9E-12F, .to = 9.999E-9F,  .fmt_string = "% 5.3f n%s", .multiplier = 1E9F},  // nano
