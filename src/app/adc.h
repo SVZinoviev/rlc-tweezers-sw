@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #define ADC_DATA_COLLECTION_TIMEOUT_mS 1000
+#define ADC_FILTER_COEFF 0.3
 
 enum adc_sampling_rate {
     ADC_SAMPLING_RATE_100kHz,
@@ -18,7 +19,7 @@ enum adc_sampling_rate {
 
 int adc_init(void);
 int adc_set_sampling_rate(enum adc_sampling_rate rate);
-int adc_data_collect(uint8_t *buffer, uint32_t words);
+int adc_data_collect(int32_t *buffer, uint32_t samples);
 void adc_convert_raw_to_int32(uint8_t *raw, int32_t *i32_data, size_t count);
 
 #endif

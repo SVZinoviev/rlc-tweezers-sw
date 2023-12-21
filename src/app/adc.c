@@ -15,8 +15,9 @@
 
 static struct ads127l11_interface ads127l11;
 static struct {
-    uint8_t *p_buffer;
-    uint32_t words_count;
+    int32_t *p_buffer;
+    uint32_t samples_count;
+    bool is_first;
 } collect_request;
 
 static  TaskHandle_t adc_caller_task;
@@ -84,13 +85,14 @@ int adc_set_sampling_rate(enum adc_sampling_rate rate)
     return ret;
 }
 
-int adc_data_collect(uint8_t *buffer, uint32_t words)
+int adc_data_collect(int32_t *buffer, uint32_t samples)
 {
     int ret = -1;
 
-    if(buffer != NULL && words != 0) {
+    if(buffer != NULL && samples != 0) {
         collect_request.p_buffer = buffer;
-        collect_request.words_count = words;
+        collect_request.samples_count = samples;
+        collect_request.is_first = true;
         
         adc_caller_task = xTaskGetCurrentTaskHandle();
         
@@ -115,14 +117,20 @@ void adc_convert_raw_to_int32(uint8_t *raw, int32_t *i32_data, size_t count)
     }
 }
 
+static uint8_t raw_sample_buffer[3];
 static void adc_data_ready_handler(void)
 {
     BaseType_t higher_prio_task_woken = pdFALSE;
 
-    if(collect_request.words_count != 0) {
-        SPI2_fast_rx_request(collect_request.p_buffer, ADS127L11_DATA_WORDS_COUNT, GPIO_set_ads127l11_cs_pin);
-        collect_request.p_buffer += 3;
-        collect_request.words_count--;
+    if(collect_request.samples_count != 0) {
+        SPI2_fast_rx_request(raw_sample_buffer, ADS127L11_DATA_WORDS_COUNT, GPIO_set_ads127l11_cs_pin);
+        if(collect_request.is_first == false) {
+            *collect_request.p_buffer = ADC_FILTER_COEFF * (*collect_request.p_buffer) + (1 - ADC_FILTER_COEFF) * ((raw_sample_buffer[0] << 24 | raw_sample_buffer[1] << 16 | raw_sample_buffer[2] << 8) >> 8);
+            collect_request.p_buffer += 1;
+            collect_request.samples_count--;
+        } else {
+            collect_request.is_first = false;
+        }
     } else {
         ext_interrupts_disable(ADC_EXT_INTERRUPT_LINE);
         vTaskNotifyGiveFromISR(adc_caller_task, &higher_prio_task_woken);
