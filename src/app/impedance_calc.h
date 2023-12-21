@@ -27,13 +27,13 @@ struct calibration_set_s {
     double complex Zopened;
 };
 
-struct meas_data_24bit_s {
-    uint8_t *raw24bit_data;
+struct meas_data_s {
+    int32_t *raw_data;
     size_t samples_count;
     size_t samples_per_repiod;
 };
 
-void impedance_calc_im_re_24bit(struct meas_data_24bit_s *raw_data, double complex *result, float phase);
+void impedance_calc_im_re(struct meas_data_s *raw_data, double complex *result, float phase);
 void impedance_calc_params( float freq_Hz, float Rr,
                             struct impedance_ui_comp_s *complex_ui,
                             struct calibration_set_s *calibration,

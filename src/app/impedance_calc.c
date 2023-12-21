@@ -4,26 +4,18 @@
 
 #define PI 3.14159265358979323846F
 
-void impedance_calc_im_re_24bit(struct meas_data_24bit_s *raw_data, double complex *result, float phase)
+void impedance_calc_im_re(struct meas_data_s *raw_data, double complex *result, float phase_offset)
 {
-    int32_t temp;
     float ftemp;
-    uint32_t raw_index = 0;
+    float phase;
 
     *result = 0 + 0 * I;
 
     for(int i = 0; i < raw_data->samples_count; i++) {
-        raw_index = i * 3;
+        ftemp = (raw_data->raw_data[i]/ 4096.0F); // Result in mV
+        phase = phase_offset + 2.0F * PI * i / (float)raw_data->samples_per_repiod;
 
-        temp = (uint32_t)raw_data->raw24bit_data[raw_index] << 24 |
-               (uint32_t)raw_data->raw24bit_data[raw_index + 1] << 16 |
-               (uint32_t)raw_data->raw24bit_data[raw_index + 2] << 8;
-        temp >>= 8;
-
-        ftemp = 2048.0F * temp / 8388608.0F;
-
-        *result += ftemp * sinf(phase + 2.0F * PI * i / (float)raw_data->samples_per_repiod) + \
-                   I * ftemp * cosf(phase + 2.0F * PI * i / (float)raw_data->samples_per_repiod);
+        *result += ftemp * sinf(phase) + I * ftemp * cosf(phase);
     }
 
     *result /= raw_data->samples_count / 2.0F;
