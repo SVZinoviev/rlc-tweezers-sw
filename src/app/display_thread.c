@@ -52,129 +52,146 @@ struct range_s {
     float from;
     float to;
     float multiplier;
-    const char *fmt_string;
+    uint8_t dot_pos;
+    uint8_t range_letter;
 };
 
 static const struct range_s ranges[] = {
-    {.from = 0,          .to = 99.99E-12F, .fmt_string = "% 6.2f p%s", .multiplier = 1E12F}, // pico
-    {.from = 99.99E-12F, .to = 999.9E-12F, .fmt_string = "% 5.1f p%s", .multiplier = 1E12F}, // pico
-    {.from = 999.9E-12F, .to = 9.999E-9F,  .fmt_string = "% 5.3f n%s", .multiplier = 1E9F},  // nano
-    {.from = 9.999E-9F,  .to = 99.99E-9F,  .fmt_string = "% 5.2f n%s", .multiplier = 1E9F},  // nano
-    {.from = 99.99E-9F,  .to = 999.9E-9F,  .fmt_string = "% 5.1f n%s", .multiplier = 1E9F},  // nano
-    {.from = 999.9E-9F,  .to = 9.999E-6F,  .fmt_string = "% 5.3f u%s", .multiplier = 1E6F},  // micro
-    {.from = 9.999E-6F,  .to = 99.99E-6F,  .fmt_string = "% 5.2f u%s", .multiplier = 1E6F},  // micro
-    {.from = 99.99E-6F,  .to = 999.9E-6F,  .fmt_string = "% 5.1f u%s", .multiplier = 1E6F},  // micro
-    {.from = 999.99E-6F, .to = 9999E-6F,   .fmt_string = "% 6.0f u%s", .multiplier = 1E6F}, // micro
-    {.from = 9999E-6F,   .to = 9.999E-3F,  .fmt_string = "% 5.3f m%s", .multiplier = 1E3F}, // milli
-    {.from = 9.999E-3F,  .to = 99.99E-3F,  .fmt_string = "% 5.2f m%s", .multiplier = 1E3F}, // milli
-    {.from = 99.99E-3F,  .to = 999.9E-3F,  .fmt_string = "% 5.1f m%s", .multiplier = 1E3F}, // milli
-    {.from = 999.9E-3F,  .to = 9999E-3,    .fmt_string = "% 6.0f m%s", .multiplier = 1E3F}, // milli
-    {.from = 9999E-3F,   .to = 99.99F,     .fmt_string = "% 5.2f  %s", .multiplier = 1},    // ones
-    {.from = 99.99F,     .to = 999.9F,     .fmt_string = "% 5.1f  %s", .multiplier = 1},    // ones
-    {.from = 999.9F,     .to = 9999.0F,    .fmt_string = "% 5.3f k%s", .multiplier = 1E-3}, // kilos
-    {.from = 9999.0F,    .to = 99.99E3F,   .fmt_string = "% 5.2f k%s", .multiplier = 1E-3}, // kilos
-    {.from = 99.99E3F,   .to = 999.9E3F,   .fmt_string = "% 5.1f k%s", .multiplier = 1E-3}, // kilos
-    {.from = 999.9E3F,   .to = 9999E3F,    .fmt_string = "% 5.3f M%s", .multiplier = 1E-6}, // Mega
-    {.from = 9999E3F,   .to = 1E99,       .fmt_string = " OVERLOAD ", .multiplier = 0} // Overload case
+    {.from = 0,          .to = 99.99E-12F, .multiplier = 1E14F, .dot_pos = 1,    .range_letter = 0}, // pico
+    {.from = 99.99E-12F, .to = 999.9E-12F, .multiplier = 1E13F, .dot_pos = 2,    .range_letter = 0}, // pico
+    {.from = 999.9E-12F, .to = 9.999E-9F,  .multiplier = 1E12F, .dot_pos = 0,    .range_letter = 1}, // nano
+    {.from = 9.999E-9F,  .to = 99.99E-9F,  .multiplier = 1E11F, .dot_pos = 1,    .range_letter = 1}, // nano
+    {.from = 99.99E-9F,  .to = 999.9E-9F,  .multiplier = 1E10F, .dot_pos = 2,    .range_letter = 1}, // nano
+    {.from = 999.9E-9F,  .to = 9.999E-6F,  .multiplier = 1E9F,  .dot_pos = 0,    .range_letter = 2}, // micro
+    {.from = 9.999E-6F,  .to = 99.99E-6F,  .multiplier = 1E8F,  .dot_pos = 1,    .range_letter = 2}, // micro
+    {.from = 99.99E-6F,  .to = 999.9E-6F,  .multiplier = 1E7F,  .dot_pos = 2,    .range_letter = 2}, // micro
+    {.from = 999.9E-6F,  .to = 9999E-6F,   .multiplier = 1E6F,  .dot_pos = 255,  .range_letter = 2}, // micro
+    {.from = 9999E-6F,   .to = 9.999E-3F,  .multiplier = 1E6F,  .dot_pos = 0,    .range_letter = 3}, // milli
+    {.from = 9.999E-3F,  .to = 99.99E-3F,  .multiplier = 1E5F,  .dot_pos = 1,    .range_letter = 3}, // milli
+    {.from = 99.99E-3F,  .to = 999.9E-3F,  .multiplier = 1E4F,  .dot_pos = 2,    .range_letter = 3}, // milli
+    {.from = 999.9E-3F,  .to = 9999E-3F,   .multiplier = 1E3F,  .dot_pos = 255,  .range_letter = 3}, // milli
+    {.from = 9999E-3F,   .to = 99.99F,     .multiplier = 1E2F,  .dot_pos = 1,    .range_letter = 255},  // ones
+    {.from = 99.99F,     .to = 999.9F,     .multiplier = 1E1F,  .dot_pos = 2,    .range_letter = 255},  // ones
+    {.from = 999.9F,     .to = 9999.0F,    .multiplier = 1.0F,  .dot_pos = 255,  .range_letter = 4}, // kilos
+    {.from = 9999.0F,    .to = 99.99E3F,   .multiplier = 1E-5F, .dot_pos = 1,    .range_letter = 4}, // kilos
+    {.from = 99.99E3F,   .to = 999.9E3F,   .multiplier = 1E-4F, .dot_pos = 2,    .range_letter = 4}, // kilos
+    {.from = 999.9E3F,   .to = 9999E3F,    .multiplier = 1E-3F, .dot_pos = 255,  .range_letter = 5}, // Mega
+    {.from = 9999E3F,    .to = 1E10F,      .multiplier = 0,     .dot_pos = 255,  .range_letter = 255} // Overload case
 };
 
-static void value_to_string(char *p_str, size_t len, float val, const char *p_suffix)
+struct {
+    struct bmp_s digits[4];
+    uint8_t pos_x;
+    uint8_t pos_y;
+    uint8_t dot_pos;
+    uint8_t range_letter;
+} value_display = {.pos_x = 10, .pos_y = 12};
+
+static void value_to_string(float val, const char *p_suffix)
 {
     const struct range_s *range;
     float abs_val = fabs(val);
+    int int_val;
 
-    for(int i = 0; i < sizeof(ranges)/sizeof(struct range_s); i++){
+    for(int i = 0; i < sizeof(ranges)/sizeof(struct range_s); i++) {
         range = &ranges[i];
 
         if(abs_val > range->from && abs_val <= range->to) {
             val *= range->multiplier;
-            snprintf(p_str, len, range->fmt_string, val, p_suffix);
+            value_display.dot_pos = range->dot_pos;
+            value_display.range_letter = range->range_letter;
+            int_val = (int)val;
+            for(int i = 0; i < 4; i++) {
+                value_display.digits[3 - i] = large_digits[int_val % 10];
+                int_val /= 10;
+            }
+
             break;
         }
     }
 }
 
-static void display_capacitance(bool is_series)
-{
-    float C, R, D;
-    char prefix;
+// static void display_capacitance(bool is_series)
+// {
+//     float C, R, D;
+//     char prefix;
 
-    D = measurement_result.data.imp_params.D;
+//     D = measurement_result.data.imp_params.D;
 
-    if(is_series) {
-        C = measurement_result.data.imp_params.Cs;
-        R = measurement_result.data.imp_params.Rs;
-        prefix = 's';
-    } else {
-        C = measurement_result.data.imp_params.Cp;
-        R = measurement_result.data.imp_params.Rp;
-        prefix = 'p';
-    }
+//     if(is_series) {
+//         C = measurement_result.data.imp_params.Cs;
+//         R = measurement_result.data.imp_params.Rs;
+//         prefix = 's';
+//     } else {
+//         C = measurement_result.data.imp_params.Cp;
+//         R = measurement_result.data.imp_params.Rp;
+//         prefix = 'p';
+//     }
 
-    value_to_string(val_str, sizeof(val_str), C, "F");
+//     value_to_string(val_str, sizeof(val_str), C, "F");
 
-    snprintf(str, 19, "C%c:%s", prefix, val_str);
-    ch1116_draw_string(ch1116, 4, 1, str, 16, 1);
+//     snprintf(str, 19, "C%c:%s", prefix, val_str);
+//     ch1116_draw_string(ch1116, 4, 1, str, 16, 1);
 
-    value_to_string(val_str, sizeof(val_str), R, "Ohm");
-    snprintf(str, 19, "R%c:%s", prefix, val_str);
-    ch1116_draw_string(ch1116, 4, 16, str, 12, 1);
+//     value_to_string(val_str, sizeof(val_str), R, "Ohm");
+//     snprintf(str, 19, "R%c:%s", prefix, val_str);
+//     ch1116_draw_string(ch1116, 4, 16, str, 12, 1);
 
-    memset(val_str, 0, sizeof(val_str));
-    value_to_string(val_str, sizeof(val_str), D, "");
-    snprintf(str, 19, "D:%s", val_str);
-    ch1116_draw_string(ch1116, 4, 28, str, 12, 1);
-}
+//     memset(val_str, 0, sizeof(val_str));
+//     value_to_string(val_str, sizeof(val_str), D, "");
+//     snprintf(str, 19, "D:%s", val_str);
+//     ch1116_draw_string(ch1116, 4, 28, str, 12, 1);
+// }
 
-static void display_inductance(bool is_series)
-{
-    float L, R, Q;
-    char prefix;
+// static void display_inductance(bool is_series)
+// {
+//     float L, R, Q;
+//     char prefix;
 
-    Q = measurement_result.data.imp_params.Q;
+//     Q = measurement_result.data.imp_params.Q;
 
-    if(is_series) {
-        L = measurement_result.data.imp_params.Ls;
-        R = measurement_result.data.imp_params.Rs;
-        prefix = 's';
-    } else {
-        L = measurement_result.data.imp_params.Lp;
-        R = measurement_result.data.imp_params.Rp;
-        prefix = 'p';
-    }
+//     if(is_series) {
+//         L = measurement_result.data.imp_params.Ls;
+//         R = measurement_result.data.imp_params.Rs;
+//         prefix = 's';
+//     } else {
+//         L = measurement_result.data.imp_params.Lp;
+//         R = measurement_result.data.imp_params.Rp;
+//         prefix = 'p';
+//     }
 
-    value_to_string(val_str, sizeof(val_str), L, "H");
+//     value_to_string(val_str, sizeof(val_str), L, "H");
 
-    snprintf(str, 19, "L%c:%s", prefix, val_str);
-    ch1116_draw_string(ch1116, 4, 1, str, 16, 1);
+//     snprintf(str, 19, "L%c:%s", prefix, val_str);
+//     ch1116_draw_string(ch1116, 4, 1, str, 16, 1);
 
-    value_to_string(val_str, sizeof(val_str), R, "Ohm");
-    snprintf(str, 19, "R%c:%s", prefix, val_str);
-    ch1116_draw_string(ch1116, 4, 16, str, 12, 1);
+//     value_to_string(val_str, sizeof(val_str), R, "Ohm");
+//     snprintf(str, 19, "R%c:%s", prefix, val_str);
+//     ch1116_draw_string(ch1116, 4, 16, str, 12, 1);
 
-    memset(val_str, 0, sizeof(val_str));
-    value_to_string(val_str, sizeof(val_str), Q, "");
-    snprintf(str, 19, "Q:%s", val_str);
-    ch1116_draw_string(ch1116, 4, 28, str, 12, 1);
-}
+//     memset(val_str, 0, sizeof(val_str));
+//     value_to_string(val_str, sizeof(val_str), Q, "");
+//     snprintf(str, 19, "Q:%s", val_str);
+//     ch1116_draw_string(ch1116, 4, 28, str, 12, 1);
+// }
 
-static void display_resistance(bool is_series)
-{
-    float R;
-    char prefix;
+// static void display_resistance(bool is_series)
+// {
+//     float R;
+//     char prefix;
 
-    if(is_series) {
-        R = measurement_result.data.imp_params.Rs;
-        prefix = 's';
-    } else {
-        R = measurement_result.data.imp_params.Rp;
-        prefix = 'p';
-    }
+//     if(is_series) {
+//         R = measurement_result.data.imp_params.Rs;
+//         prefix = 's';
+//     } else {
+//         R = measurement_result.data.imp_params.Rp;
+//         prefix = 'p';
+//     }
 
-    value_to_string(val_str, sizeof(val_str), R, "Ohm");
-    snprintf(str, 19, "R%c:%s", prefix, val_str);
-    ch1116_draw_string(ch1116, 4, 1, str, 12, 1);
-}
+//     value_to_string(val_str, sizeof(val_str), R, "Ohm");
+//     snprintf(str, 19, "R%c:%s", prefix, val_str);
+//     ch1116_draw_string(ch1116, 4, 1, str, 12, 1);
+// }
 
 static void on_data_cb(struct topic_message_s *msg)
 {
@@ -232,32 +249,52 @@ static void display_thread_func(void *argument)
     ch1116 = ch1116_create(&ch1116_if, CH1116_I2C_ADDRESS << 1);
 
     ch1116_clear_screen(ch1116, 0x00);
-    ch1116_put_bmp(ch1116, &logo_sym, 0, 0);
-    ch1116_refresh_gram(ch1116);
+    //ch1116_put_bmp(ch1116, &logo_sym, 0, 0);
+    //ch1116_refresh_gram(ch1116);
 
     // Display logo for some time
-    vTaskDelay(100);
+    //vTaskDelay(100);
 
     ch1116_clear_screen(ch1116, 0x00);
     ch1116_refresh_gram(ch1116);
 
+    float val = 1234E-9;
+
     while(1) {
-        xQueueReceive(measurement_result_queue, &measurement_result.data, portMAX_DELAY);
+        value_to_string(val, "U");
 
-        process_cmd();
+        ch1116_clear_screen(ch1116, 0);
 
-        if(reactance_mode == DISP_CMD_CODE_CAPACITANCE) {
-            display_capacitance(is_series_mode);
-        } else if(reactance_mode == DISP_CMD_CODE_INDUCTANCE) {
-            display_inductance(is_series_mode);
-        } else if(reactance_mode == DISP_CMD_CODE_RESISTANCE) {
-            display_resistance(is_series_mode);
+        for(int i = 0, j = 0; i < 4; i++, j += 18) {
+            ch1116_put_bmp(ch1116, &value_display.digits[i], j + value_display.pos_x, value_display.pos_y);
         }
 
-        snprintf(str, 19, "F: %5luHz Rng:%d", measurement_result.data.measurement_params.freq, measurement_result.data.measurement_params.range);
-        ch1116_draw_string(ch1116, 4, 40, str, 12, 1);
+        if(value_display.dot_pos != 255) {
+            ch1116_put_bmp(ch1116, &big_numbers_dot_sym, 14 + value_display.pos_x + value_display.dot_pos * 18, value_display.pos_y);
+        }
+
+        if(value_display.range_letter != 255) {
+            ch1116_put_bmp(ch1116, &large_letters[value_display.range_letter], 18 * 4 + 10, value_display.pos_y);
+        }
 
         ch1116_refresh_gram(ch1116);
+        vTaskDelay(5);
+        // xQueueReceive(measurement_result_queue, &measurement_result.data, portMAX_DELAY);
+
+        // process_cmd();
+
+        // if(reactance_mode == DISP_CMD_CODE_CAPACITANCE) {
+        //     display_capacitance(is_series_mode);
+        // } else if(reactance_mode == DISP_CMD_CODE_INDUCTANCE) {
+        //     display_inductance(is_series_mode);
+        // } else if(reactance_mode == DISP_CMD_CODE_RESISTANCE) {
+        //     display_resistance(is_series_mode);
+        // }
+
+        // snprintf(str, 19, "F: %5luHz Rng:%d", measurement_result.data.measurement_params.freq, measurement_result.data.measurement_params.range);
+        // ch1116_draw_string(ch1116, 4, 40, str, 12, 1);
+
+        // ch1116_refresh_gram(ch1116);
     }
 }
 
