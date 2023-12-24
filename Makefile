@@ -38,6 +38,7 @@ src/app/wave_generator.c \
 src/app/impedance_calc.c \
 src/app/console.c \
 src/app/measurement_thread.c \
+src/app/display_fonts.c \
 src/app/display_thread.c \
 src/system/system_error.c \
 src/system/system_clock.c \
