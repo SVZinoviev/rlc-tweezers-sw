@@ -2,13 +2,24 @@
 
 #include "ic-drivers/ch1116/ch1116.h"
 
-#define LARGE_LETTER_PICO   0
-#define LARGE_LETTER_NANO   1
-#define LARGE_LETTER_MICRO  2
-#define LARGE_LETTER_MILLI  3
-#define LARGE_LETTER_KILO   4
-#define LARGE_LETTER_MEGA   5
+#define LETTER_DOT    10
+#define LETTER_SPACE  11
+#define LETTER_PICO   12
+#define LETTER_NANO   13
+#define LETTER_MICRO  14
+#define LETTER_MILLI  15
+#define LETTER_KILO   16
+#define LETTER_MEGA   17
+#define LETTER_OMEGA  18
+#define LETTER_F      19
+#define LETTER_H      20
+#define LETTER_MINUS  21
+#define LETTER_O      22
+#define LETTER_V      23
+#define LETTER_E      24
+#define LETTER_R      25
+
 
 extern const struct bmp_s logo_sym;
-extern const struct bmp_s large_digits[10]; // Large digits 0 - 9
-extern const struct bmp_s large_letters[6];
+extern const struct bmp_s main_disp_font[26];
+extern const struct bmp_s aux_disp_font[26];
