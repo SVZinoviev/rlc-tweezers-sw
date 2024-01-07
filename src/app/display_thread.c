@@ -95,23 +95,57 @@ struct value_display_s {
 struct value_display_s main_value_display = {
     .pos_x = 0,
     .pos_y = 32,
+    .range_offset_x = 0,
+    .range_offset_y = 10,
     .font = main_disp_font
 };
 
 // Aux
 struct value_display_s aux_value_display = {
     .pos_x = 4,
-    .pos_y = 4,
+    .pos_y = 0,
+    .range_offset_x = 3,
+    .range_offset_y = 0,
     .font = aux_disp_font
 };
 
 // Glyph type
 struct glyph_s {
-    struct bmp_s glyph_bmp;
+    struct bmp_s *glyph_bmp;
     uint8_t pos_x;
     uint8_t pos_y;
 };
 
+
+#define CONTROL_GLYPHS_COUNT 6
+
+#define CONTROL_POS_X 96
+#define CONTROL_POS_Y 2
+
+#define CTL_AUX_MODE_POS_X 0
+#define CTL_AUX_MODE_POS_Y 28
+
+#define CTL_RANGE_POS_X  9
+#define CTL_RANGE_POS_Y  28
+
+#define CTL_MODE_POS_X   18
+#define CTL_MODE_POS_Y   25
+
+#define CTL_TEST_VOLT_POS_X 0
+#define CTL_TEST_VOLT_POS_Y 14
+
+#define CTL_OFFSET_MODE_POS_X 22
+#define CTL_OFFSET_MODE_POS_Y 14
+
+#define CTL_FREQ_POS_X   0
+#define CTL_FREQ_POS_Y   0
+
+#define CTL_AUX_MODE 0
+#define CTL_RANGE    1
+#define CTL_SCHEME   2
+#define CTL_VOLT     3
+#define CTL_OFFS     4
+#define CTL_FREQ     5
 // Settings display:
 // 0 - D/Q/R annunciator
 // 1 - range, A, 1, 2, 3, 4, 5, 6, 7
@@ -120,9 +154,19 @@ struct glyph_s {
 // 4 - Offset mode
 // 5 - Frequency
 struct {
-    struct glyph_s glyphs[6];
+    struct glyph_s glyphs[CONTROL_GLYPHS_COUNT];
     uint8_t selection; // 0 - not selected
-} settings_display;
+} control_display = {
+    {
+        {.pos_x = CTL_AUX_MODE_POS_X, .pos_y = CTL_AUX_MODE_POS_Y, .glyph_bmp = &control_block_font[CONTROL_R]},
+        {.pos_x = CTL_RANGE_POS_X, .pos_y = CTL_RANGE_POS_Y, .glyph_bmp = &control_block_font[CONTROL_A]},
+        {.pos_x = CTL_MODE_POS_X, .pos_y = CTL_MODE_POS_Y, .glyph_bmp = &control_block_font[CONTROL_CPAR]},
+        {.pos_x = CTL_TEST_VOLT_POS_X, .pos_y = CTL_TEST_VOLT_POS_Y, .glyph_bmp = &control_block_font[CONTROL_1P0V]},
+        {.pos_x = CTL_OFFSET_MODE_POS_X, .pos_y = CTL_OFFSET_MODE_POS_Y, .glyph_bmp = &control_block_font[CONTROL_SIN_NO_OFFS]},
+        {.pos_x = CTL_FREQ_POS_X, .pos_y = CTL_FREQ_POS_Y, .glyph_bmp = &control_block_font[CONTROL_100Hz]},
+    },
+    .selection = 0
+};
 
 // Battery display
 struct {
@@ -215,6 +259,62 @@ void update_value_display(struct value_display_s *disp)
     }
 }
 
+void update_control_block(void)
+{
+    uint8_t scheme_code = CONTROL_CSER;
+    uint8_t freq_code = CONTROL_100Hz;
+
+    for(size_t i = 0; i < CONTROL_GLYPHS_COUNT; i++) {
+        // Obtain scheme, series parallel, inductance or capacitance
+        switch (reactance_mode)
+        {
+            case DISP_CMD_CODE_CAPACITANCE:
+                scheme_code = is_series_mode ? CONTROL_CSER : CONTROL_CPAR;
+                break;
+
+            case DISP_CMD_CODE_INDUCTANCE:
+                scheme_code = is_series_mode ? CONTROL_LSER : CONTROL_LPAR;
+                break;
+
+            default:
+                break;
+        }
+
+        control_display.glyphs[CTL_SCHEME].glyph_bmp = &control_block_font[scheme_code];
+
+        // Frequency code
+        switch(measurement_result.data.measurement_params.freq) {
+            case 100:
+                freq_code = CONTROL_100Hz;
+            break;
+
+            case 1000:
+                freq_code = CONTROL_1kHz;
+            break;
+
+            case 10000:
+                freq_code = CONTROL_10kHz;
+            break;
+        }
+
+        control_display.glyphs[CTL_FREQ].glyph_bmp = &control_block_font[freq_code];
+
+        // Ranges
+        if(measurement_result.data.measurement_params.range == MEAS_CMD_CODE_RANGE_AUTO) {
+            control_display.glyphs[CTL_RANGE].glyph_bmp = &control_block_font[CONTROL_A];
+        } else {
+            control_display.glyphs[CTL_RANGE].glyph_bmp = \
+            &control_block_font[measurement_result.data.measurement_params.range];
+        }
+
+        ch1116_put_bmp(ch1116, control_display.glyphs[i].glyph_bmp,
+        control_display.glyphs[i].pos_x + CONTROL_POS_X,
+        control_display.glyphs[i].pos_y + CONTROL_POS_Y);
+    }
+}
+
+#define PARA_RESISTANCE_MAX 10E6
+#define PARA_RESISTANCE_MIN 1E-3
 static void display_capacitance(bool is_series)
 {
     float C, R, D;
@@ -228,6 +328,9 @@ static void display_capacitance(bool is_series)
         C = measurement_result.data.imp_params.Cp;
         R = measurement_result.data.imp_params.Rp;
     }
+
+    if(fabs(R) > PARA_RESISTANCE_MAX) R = 10000E3F;
+    if(fabs(R) < PARA_RESISTANCE_MIN) R = PARA_RESISTANCE_MIN;
 
     value_to_display(&main_value_display, C, LETTER_F);
     value_to_display(&aux_value_display, R, LETTER_OMEGA);
@@ -247,7 +350,7 @@ static void display_inductance(bool is_series)
         R = measurement_result.data.imp_params.Rp;
     }
 
-    value_to_display(&main_value_display, L, LETTER_F);
+    value_to_display(&main_value_display, L, LETTER_H);
     value_to_display(&aux_value_display, R, LETTER_OMEGA);
 }
 
@@ -311,8 +414,6 @@ static void process_cmd(void)
     }
 }
 
-static float val = 0.1E-12;
-static float aux_val = 5678E-4;
 static void display_thread_func(void *argument)
 {
     ch1116_if.i2c_mem_write = I2C1_mem256_write;
@@ -351,6 +452,7 @@ static void display_thread_func(void *argument)
         ch1116_clear_screen(ch1116, 0x00);
         update_value_display(&main_value_display);
         update_value_display(&aux_value_display);
+        update_control_block();
         ch1116_refresh_gram(ch1116);
 
         //vTaskDelay(100);

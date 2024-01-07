@@ -20,7 +20,7 @@ static StackType_t measurement_task_stack[configMINIMAL_STACK_SIZE * 4];
 
 // Measurement calcs related
 // Samples per measurement
-#define ELEMENTS 2000
+#define ELEMENTS 1000
 #define Rr       1600
 static int32_t raw_data_i_array[ELEMENTS];
 static int32_t raw_data_u_array[ELEMENTS];
@@ -97,7 +97,7 @@ static void parse_commands(void)
             case MEAS_CMD_CODE_RANGE_6:
             case MEAS_CMD_CODE_RANGE_7:
                 is_autorange_enabled = false;
-                range = (cmd.data.cmd_code - MEAS_CMD_CODE_RANGE_1) >> MEAS_CMD_BIT_POS;
+                range = (cmd.data.cmd_code - MEAS_CMD_CODE_RANGE_1) >> MEAS_CMD_RANGE_BIT_POS;
                 break;
 
             case MEAS_CMD_CODE_RANGE_AUTO:

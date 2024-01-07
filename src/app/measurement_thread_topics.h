@@ -14,6 +14,7 @@ struct measurement_result_topic_s {
         struct {
             uint32_t freq;
             uint8_t range;
+            uint8_t test_voltage;
         } measurement_params;
     }data;
 };
@@ -30,7 +31,7 @@ struct measurement_result_topic_s {
 #define MEAS_CMD_CODE_FILTER_B      0x00000020
 #define MEAS_CMD_CODE_FILTER_C      0x00000030
 
-#define MEAS_CMD_BIT_POS            8
+#define MEAS_CMD_RANGE_BIT_POS      8
 #define MEAS_CMD_CODE_RANGE_1       0x00000100
 #define MEAS_CMD_CODE_RANGE_2       0x00000200
 #define MEAS_CMD_CODE_RANGE_3       0x00000300

@@ -159,7 +159,7 @@ static void range_cb(int argc, char* argv[])
         if (code < 1 || code > 7) {
             goto err_exit;
         } else {
-            code = code << MEAS_CMD_BIT_POS; 
+            code = code << MEAS_CMD_RANGE_BIT_POS; 
         }
     }
 
