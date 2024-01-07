@@ -81,6 +81,9 @@ struct value_display_s {
     uint8_t pos_x;
     uint8_t pos_y;
     uint8_t dot_pos;
+
+    uint8_t range_offset_y;
+    uint8_t range_offset_x;
     uint8_t range_letter;
     uint8_t units_letter;
 
@@ -173,8 +176,6 @@ static void value_to_display(struct value_display_s *value_struct, float val, ui
 }
 
 #define DIGITS_INTERVAL (font[LETTER_DOT].px_width + 2)
-#define UNITS_INTERVAL 0
-#define UNITS_Y_OFFSET 0
 void update_value_display(struct value_display_s *disp)
 {
     uint8_t digit;
@@ -202,15 +203,15 @@ void update_value_display(struct value_display_s *disp)
     // Place range letter
     if(disp->range_letter != LETTER_SPACE) {
         bmp = &font[disp->range_letter];
-        ch1116_put_bmp(ch1116, bmp, disp->pos_x + x_offset, disp->pos_y + UNITS_Y_OFFSET);
+        ch1116_put_bmp(ch1116, bmp, disp->pos_x + x_offset + disp->range_offset_x, disp->pos_y + disp->range_offset_y);
     }
 
-    x_offset += font[LETTER_MILLI].px_width + UNITS_INTERVAL;
+    x_offset += font[LETTER_MILLI].px_width;
 
     // Place units letter
     if(disp->units_letter != LETTER_SPACE) {
         bmp = &font[disp->units_letter];
-        ch1116_put_bmp(ch1116, bmp, disp->pos_x + x_offset, disp->pos_y + UNITS_Y_OFFSET);
+        ch1116_put_bmp(ch1116, bmp, disp->pos_x + x_offset + disp->range_offset_x, disp->pos_y + disp->range_offset_y);
     }
 }
 
