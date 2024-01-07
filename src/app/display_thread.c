@@ -69,10 +69,10 @@ static const struct range_s ranges[] = {
     {.from = 999.9E-3F,  .to = 9999E-3F,   .multiplier = 1E3F,  .dot_pos = NO_DOT,  .range_letter = LETTER_MILLI}, // milli
     {.from = 9999E-3F,   .to = 99.99F,     .multiplier = 1E2F,  .dot_pos = 1,       .range_letter = LETTER_SPACE},  // ones
     {.from = 99.99F,     .to = 999.9F,     .multiplier = 1E1F,  .dot_pos = 2,       .range_letter = LETTER_SPACE},  // ones
-    {.from = 999.9F,     .to = 9999.0F,    .multiplier = 1.0F,  .dot_pos = NO_DOT,  .range_letter = LETTER_KILO}, // kilos
-    {.from = 9999.0F,    .to = 99.99E3F,   .multiplier = 1E-5F, .dot_pos = 1,       .range_letter = LETTER_KILO}, // kilos
-    {.from = 99.99E3F,   .to = 999.9E3F,   .multiplier = 1E-4F, .dot_pos = 2,       .range_letter = LETTER_KILO}, // kilos
-    {.from = 999.9E3F,   .to = 9999E3F,    .multiplier = 1E-3F, .dot_pos = NO_DOT,  .range_letter = LETTER_MEGA}, // Mega
+    {.from = 999.9F,     .to = 9999.0F,    .multiplier = 1.0F,  .dot_pos = NO_DOT,  .range_letter = LETTER_SPACE},  // ones 
+    {.from = 9999.0F,    .to = 99.99E3F,   .multiplier = 1E-1F, .dot_pos = 1,       .range_letter = LETTER_KILO}, // kilos
+    {.from = 99.99E3F,   .to = 999.9E3F,   .multiplier = 1E-2F, .dot_pos = 2,       .range_letter = LETTER_KILO}, // kilos
+    {.from = 999.9E3F,   .to = 9999E3F,    .multiplier = 1E-3F, .dot_pos = 0,       .range_letter = LETTER_MEGA}, // Mega
 };  
 
 // Main and aux display structure type
