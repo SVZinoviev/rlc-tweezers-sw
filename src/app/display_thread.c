@@ -53,27 +53,28 @@ struct range_s {
 };
 
 #define NO_DOT 255
+#define RANGES_MAX (sizeof(ranges)/sizeof(struct range_s))
 static const struct range_s ranges[] = {
-    {.from = 0,          .to = 99.99E-12F, .multiplier = 1E14F, .dot_pos = 1,       .range_letter = LETTER_PICO}, // pico
-    {.from = 99.99E-12F, .to = 999.9E-12F, .multiplier = 1E13F, .dot_pos = 2,       .range_letter = LETTER_PICO}, // pico
-    {.from = 999.9E-12F, .to = 9.999E-9F,  .multiplier = 1E12F, .dot_pos = 0,       .range_letter = LETTER_NANO}, // nano
-    {.from = 9.999E-9F,  .to = 99.99E-9F,  .multiplier = 1E11F, .dot_pos = 1,       .range_letter = LETTER_NANO}, // nano
-    {.from = 99.99E-9F,  .to = 999.9E-9F,  .multiplier = 1E10F, .dot_pos = 2,       .range_letter = LETTER_NANO}, // nano
-    {.from = 999.9E-9F,  .to = 9.999E-6F,  .multiplier = 1E9F,  .dot_pos = 0,       .range_letter = LETTER_MICRO}, // micro
-    {.from = 9.999E-6F,  .to = 99.99E-6F,  .multiplier = 1E8F,  .dot_pos = 1,       .range_letter = LETTER_MICRO}, // micro
-    {.from = 99.99E-6F,  .to = 999.9E-6F,  .multiplier = 1E7F,  .dot_pos = 2,       .range_letter = LETTER_MICRO}, // micro
-    {.from = 999.9E-6F,  .to = 9999E-6F,   .multiplier = 1E6F,  .dot_pos = NO_DOT,  .range_letter = LETTER_MICRO}, // micro
-    {.from = 9999E-6F,   .to = 9.999E-3F,  .multiplier = 1E6F,  .dot_pos = 0,       .range_letter = LETTER_MILLI}, // milli
-    {.from = 9.999E-3F,  .to = 99.99E-3F,  .multiplier = 1E5F,  .dot_pos = 1,       .range_letter = LETTER_MILLI}, // milli
-    {.from = 99.99E-3F,  .to = 999.9E-3F,  .multiplier = 1E4F,  .dot_pos = 2,       .range_letter = LETTER_MILLI}, // milli
-    {.from = 999.9E-3F,  .to = 9999E-3F,   .multiplier = 1E3F,  .dot_pos = NO_DOT,  .range_letter = LETTER_MILLI}, // milli
-    {.from = 9999E-3F,   .to = 99.99F,     .multiplier = 1E2F,  .dot_pos = 1,       .range_letter = LETTER_SPACE},  // ones
-    {.from = 99.99F,     .to = 999.9F,     .multiplier = 1E1F,  .dot_pos = 2,       .range_letter = LETTER_SPACE},  // ones
-    {.from = 999.9F,     .to = 9999.0F,    .multiplier = 1.0F,  .dot_pos = NO_DOT,  .range_letter = LETTER_SPACE},  // ones 
-    {.from = 9999.0F,    .to = 99.99E3F,   .multiplier = 1E-1F, .dot_pos = 1,       .range_letter = LETTER_KILO}, // kilos
-    {.from = 99.99E3F,   .to = 999.9E3F,   .multiplier = 1E-2F, .dot_pos = 2,       .range_letter = LETTER_KILO}, // kilos
-    {.from = 999.9E3F,   .to = 9999E3F,    .multiplier = 1E-3F, .dot_pos = 0,       .range_letter = LETTER_MEGA}, // Mega
-};  
+    {.from = 0,          .to = 99.99E-12F, .multiplier = 1E14F, .dot_pos = 1,       .range_letter = LETTER_PICO},  // 0 pico
+    {.from = 99.99E-12F, .to = 999.9E-12F, .multiplier = 1E13F, .dot_pos = 2,       .range_letter = LETTER_PICO},  // 1 pico
+    {.from = 999.9E-12F, .to = 9.999E-9F,  .multiplier = 1E12F, .dot_pos = 0,       .range_letter = LETTER_NANO},  // 2 nano
+    {.from = 9.999E-9F,  .to = 99.99E-9F,  .multiplier = 1E11F, .dot_pos = 1,       .range_letter = LETTER_NANO},  // 3 nano
+    {.from = 99.99E-9F,  .to = 999.9E-9F,  .multiplier = 1E10F, .dot_pos = 2,       .range_letter = LETTER_NANO},  // 4 nano
+    {.from = 999.9E-9F,  .to = 9.999E-6F,  .multiplier = 1E9F,  .dot_pos = 0,       .range_letter = LETTER_MICRO}, // 5 micro
+    {.from = 9.999E-6F,  .to = 99.99E-6F,  .multiplier = 1E8F,  .dot_pos = 1,       .range_letter = LETTER_MICRO}, // 6 micro
+    {.from = 99.99E-6F,  .to = 999.9E-6F,  .multiplier = 1E7F,  .dot_pos = 2,       .range_letter = LETTER_MICRO}, // 7 micro
+    {.from = 999.9E-6F,  .to = 9999E-6F,   .multiplier = 1E6F,  .dot_pos = NO_DOT,  .range_letter = LETTER_MICRO}, // 8 micro
+    {.from = 9999E-6F,   .to = 9.999E-3F,  .multiplier = 1E6F,  .dot_pos = 0,       .range_letter = LETTER_MILLI}, // 9 milli
+    {.from = 9.999E-3F,  .to = 99.99E-3F,  .multiplier = 1E5F,  .dot_pos = 1,       .range_letter = LETTER_MILLI}, // 10 milli
+    {.from = 99.99E-3F,  .to = 999.9E-3F,  .multiplier = 1E4F,  .dot_pos = 2,       .range_letter = LETTER_MILLI}, // 11 milli
+    {.from = 999.9E-3F,  .to = 9999E-3F,   .multiplier = 1E3F,  .dot_pos = NO_DOT,  .range_letter = LETTER_MILLI}, // 12 milli
+    {.from = 9999E-3F,   .to = 99.99F,     .multiplier = 1E2F,  .dot_pos = 1,       .range_letter = LETTER_SPACE}, // 13 ones
+    {.from = 99.99F,     .to = 999.9F,     .multiplier = 1E1F,  .dot_pos = 2,       .range_letter = LETTER_SPACE}, // 14 ones
+    {.from = 999.9F,     .to = 9999.0F,    .multiplier = 1.0F,  .dot_pos = NO_DOT,  .range_letter = LETTER_SPACE}, // 15 ones 
+    {.from = 9999.0F,    .to = 99.99E3F,   .multiplier = 1E-1F, .dot_pos = 1,       .range_letter = LETTER_KILO},  // 16 kilos
+    {.from = 99.99E3F,   .to = 999.9E3F,   .multiplier = 1E-2F, .dot_pos = 2,       .range_letter = LETTER_KILO},  // 17 kilos
+    {.from = 999.9E3F,   .to = 9999E3F,    .multiplier = 1E-3F, .dot_pos = 0,       .range_letter = LETTER_MEGA},  // 18 Mega
+};
 
 // Main and aux display structure type
 struct value_display_s {
@@ -174,7 +175,8 @@ struct {
     uint8_t level;
 } battery_display;
 
-static void value_to_display(struct value_display_s *value_struct, float val, uint8_t units_letter)
+static void value_to_display(struct value_display_s *value_struct, float val, uint8_t units_letter,
+                             uint8_t range_min, uint8_t range_max)
 {
     const struct range_s *range;
     float abs_val = fabs(val);
@@ -183,39 +185,45 @@ static void value_to_display(struct value_display_s *value_struct, float val, ui
 
     value_struct->units_letter = units_letter;
 
-    for(i = 0; i < sizeof(ranges)/sizeof(struct range_s); i++) {
-        range = &ranges[i];
-
-        if(abs_val > range->from && abs_val <= range->to) {
-            val *= range->multiplier;
-            value_struct->dot_pos = range->dot_pos;
-            value_struct->range_letter = range->range_letter;
-            int_val = (int)fabs(val);
-
-            if(val < 0) {
-                value_struct->digits[0] = LETTER_MINUS;
-            } else {
-                value_struct->digits[0] = LETTER_SPACE;
-            }
-
-            for(int i = 0; i < 4; i++) {
-                value_struct->digits[4 - i] = int_val % 10;
-                int_val /= 10;
-            }
-
-            break;
-        }
+    if(range_max > RANGES_MAX) {
+        range_max = RANGES_MAX;
     }
 
-    if( i == sizeof(ranges)/sizeof(struct range_s) ) {
-        // Overload
+    if(val < 0) {
+        value_struct->digits[0] = LETTER_MINUS;
+    } else {
+        value_struct->digits[0] = LETTER_SPACE;
+    }
+
+    if(abs_val > ranges[range_max].to) {
+        // Treat maximum values - display overload
+        value_struct->range_letter = ranges[range_max].range_letter;
         value_struct->dot_pos = NO_DOT;
-        value_struct->range_letter = LETTER_MEGA;
         value_struct->digits[0] = LETTER_SPACE;
         value_struct->digits[1] = LETTER_O;
         value_struct->digits[2] = LETTER_V;
         value_struct->digits[3] = LETTER_E;
         value_struct->digits[4] = LETTER_R;
+    } else {
+        // Treat values inside ranges
+        for(i = range_min; i <= range_max; i++) {
+            range = &ranges[i];
+
+            if(abs_val > range->from && abs_val <= range->to ||
+               abs_val < ranges[range_min].from) {
+                val *= range->multiplier;
+                value_struct->dot_pos = range->dot_pos;
+                value_struct->range_letter = range->range_letter;
+                int_val = (int)fabs(val);
+
+                for(int i = 0; i < 4; i++) {
+                    value_struct->digits[4 - i] = int_val % 10;
+                    int_val /= 10;
+                }
+
+                break;
+            }
+        }
     }
 }
 
@@ -313,8 +321,11 @@ void update_control_block(void)
     }
 }
 
-#define PARA_RESISTANCE_MAX 10E6
-#define PARA_RESISTANCE_MIN 1E-3
+#define RESISTANCE_RANGE_MIN 11
+#define RESISTANCE_RANGE_MAX 18
+
+#define CAPACITANCE_RANGE_MAX 12
+#define CAPACITANCE_RANGE_MIN 0
 static void display_capacitance(bool is_series)
 {
     float C, R, D;
@@ -329,13 +340,12 @@ static void display_capacitance(bool is_series)
         R = measurement_result.data.imp_params.Rp;
     }
 
-    if(fabs(R) > PARA_RESISTANCE_MAX) R = 10000E3F;
-    if(fabs(R) < PARA_RESISTANCE_MIN) R = PARA_RESISTANCE_MIN;
-
-    value_to_display(&main_value_display, C, LETTER_F);
-    value_to_display(&aux_value_display, R, LETTER_OMEGA);
+    value_to_display(&main_value_display, C, LETTER_F, CAPACITANCE_RANGE_MIN, CAPACITANCE_RANGE_MAX);
+    value_to_display(&aux_value_display, R, LETTER_OMEGA, RESISTANCE_RANGE_MIN, RESISTANCE_RANGE_MAX);
 }
 
+#define INDUCTANCE_RANGE_MAX 14
+#define INDUCTANCE_RANGE_MIN 6
 static void display_inductance(bool is_series)
 {
     float L, R, Q;
@@ -350,10 +360,12 @@ static void display_inductance(bool is_series)
         R = measurement_result.data.imp_params.Rp;
     }
 
-    value_to_display(&main_value_display, L, LETTER_H);
-    value_to_display(&aux_value_display, R, LETTER_OMEGA);
+    value_to_display(&main_value_display, L, LETTER_H, INDUCTANCE_RANGE_MIN, INDUCTANCE_RANGE_MAX);
+    value_to_display(&aux_value_display, R, LETTER_OMEGA, RESISTANCE_RANGE_MIN, RESISTANCE_RANGE_MAX);
 }
 
+#define Q_RANGE_MIN 12
+#define Q_RANGE_MAX 15
 static void display_resistance(bool is_series)
 {
     float R, Q;
@@ -367,8 +379,8 @@ static void display_resistance(bool is_series)
 
     Q = measurement_result.data.imp_params.Q;
 
-    value_to_display(&main_value_display, R, LETTER_OMEGA);
-    value_to_display(&aux_value_display, Q, LETTER_SPACE);
+    value_to_display(&main_value_display, R, LETTER_OMEGA, RESISTANCE_RANGE_MIN, RESISTANCE_RANGE_MAX);
+    value_to_display(&aux_value_display, Q, LETTER_SPACE, Q_RANGE_MIN, Q_RANGE_MAX);
 }
 
 static void on_data_cb(struct topic_message_s *msg)
