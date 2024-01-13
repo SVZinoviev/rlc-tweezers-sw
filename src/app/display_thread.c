@@ -296,54 +296,55 @@ void update_control_block(void)
     uint8_t scheme_code = CONTROL_CSER;
     uint8_t freq_code = CONTROL_100Hz;
 
+    // Obtain scheme, series parallel, inductance or capacitance
+    switch (reactance_mode)
+    {
+        case DISP_CMD_CODE_CR:
+        case DISP_CMD_CODE_CD:
+            scheme_code = is_series_mode ? CONTROL_CSER : CONTROL_CPAR;
+            break;
+
+        case DISP_CMD_CODE_LR:
+        case DISP_CMD_CODE_LQ:
+            scheme_code = is_series_mode ? CONTROL_LSER : CONTROL_LPAR;
+            break;
+
+        default:
+            break;
+    }
+
+    control_display.glyphs[CTL_SCHEME].glyph_bmp = &control_block_font[scheme_code];
+
+    // Frequency code
+    switch(measurement_result.data.measurement_params.freq) {
+        case 100:
+            freq_code = CONTROL_100Hz;
+        break;
+
+        case 1000:
+            freq_code = CONTROL_1kHz;
+        break;
+
+        case 10000:
+            freq_code = CONTROL_10kHz;
+        break;
+    }
+
+    control_display.glyphs[CTL_FREQ].glyph_bmp = &control_block_font[freq_code];
+
+    // Ranges
+    if(measurement_result.data.measurement_params.range == MEAS_CMD_CODE_RANGE_AUTO) {
+        control_display.glyphs[CTL_RANGE].glyph_bmp = &control_block_font[CONTROL_A];
+    } else {
+        control_display.glyphs[CTL_RANGE].glyph_bmp = \
+        &control_block_font[measurement_result.data.measurement_params.range];
+    }
+
+    // Finally, put them all to the display buffer
     for(size_t i = 0; i < CONTROL_GLYPHS_COUNT; i++) {
-        // Obtain scheme, series parallel, inductance or capacitance
-        switch (reactance_mode)
-        {
-            case DISP_CMD_CODE_CR:
-            case DISP_CMD_CODE_CD:
-                scheme_code = is_series_mode ? CONTROL_CSER : CONTROL_CPAR;
-                break;
-
-            case DISP_CMD_CODE_LR:
-            case DISP_CMD_CODE_LQ:
-                scheme_code = is_series_mode ? CONTROL_LSER : CONTROL_LPAR;
-                break;
-
-            default:
-                break;
-        }
-
-        control_display.glyphs[CTL_SCHEME].glyph_bmp = &control_block_font[scheme_code];
-
-        // Frequency code
-        switch(measurement_result.data.measurement_params.freq) {
-            case 100:
-                freq_code = CONTROL_100Hz;
-            break;
-
-            case 1000:
-                freq_code = CONTROL_1kHz;
-            break;
-
-            case 10000:
-                freq_code = CONTROL_10kHz;
-            break;
-        }
-
-        control_display.glyphs[CTL_FREQ].glyph_bmp = &control_block_font[freq_code];
-
-        // Ranges
-        if(measurement_result.data.measurement_params.range == MEAS_CMD_CODE_RANGE_AUTO) {
-            control_display.glyphs[CTL_RANGE].glyph_bmp = &control_block_font[CONTROL_A];
-        } else {
-            control_display.glyphs[CTL_RANGE].glyph_bmp = \
-            &control_block_font[measurement_result.data.measurement_params.range];
-        }
-
         ch1116_put_bmp(ch1116, control_display.glyphs[i].glyph_bmp,
-        control_display.glyphs[i].pos_x + CONTROL_POS_X,
-        control_display.glyphs[i].pos_y + CONTROL_POS_Y);
+                       control_display.glyphs[i].pos_x + CONTROL_POS_X,
+                       control_display.glyphs[i].pos_y + CONTROL_POS_Y);
     }
 }
 
