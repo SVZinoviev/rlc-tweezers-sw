@@ -275,7 +275,7 @@ void update_value_display(struct value_display_s *disp)
 // 5 - Frequency
 struct {
     struct glyph_s glyphs[CONTROL_GLYPHS_COUNT];
-    uint8_t selection; // 255 - not selected
+    uint8_t selection; // 0xF - not selected
 } control_display = {
     {
         {.pos_x = CTL_AUX_MODE_POS_X, .pos_y = CTL_AUX_MODE_POS_Y, .glyph_bmp = &control_block_font[CONTROL_R]},
@@ -285,7 +285,7 @@ struct {
         {.pos_x = CTL_OFFSET_MODE_POS_X, .pos_y = CTL_OFFSET_MODE_POS_Y, .glyph_bmp = &control_block_font[CONTROL_SIN_NO_OFFS]},
         {.pos_x = CTL_FREQ_POS_X, .pos_y = CTL_FREQ_POS_Y, .glyph_bmp = &control_block_font[CONTROL_100Hz]},
     },
-    .selection = 255
+    .selection = 0xF
 };
 /**
  * @brief Control block glyphs update in display buffer.
@@ -362,11 +362,11 @@ void update_control_block(void)
 #define INDUCTANCE_RANGE_MAX 14
 #define INDUCTANCE_RANGE_MIN 6
 
-static void display_cr(bool is_series)
+static void display_cr(void)
 {
     float C, R;
 
-    if(is_series) {
+    if(is_series_mode) {
         C = measurement_result.data.imp_params.Cs;
         R = measurement_result.data.imp_params.Rs;
     } else {
@@ -378,11 +378,11 @@ static void display_cr(bool is_series)
     value_to_display(&aux_value_display, R, LETTER_OMEGA, RESISTANCE_RANGE_MIN, RESISTANCE_RANGE_MAX);
 }
 
-static void display_cd(bool is_series)
+static void display_cd(void)
 {
     float C, D;
 
-    if(is_series) {
+    if(is_series_mode) {
         C = measurement_result.data.imp_params.Cs;
     } else {
         C = measurement_result.data.imp_params.Cp;
@@ -394,11 +394,11 @@ static void display_cd(bool is_series)
     value_to_display(&aux_value_display, D, LETTER_SPACE, D_FACTOR_RANGE_MIN, D_FACTOR_RANGE_MAX);
 }
 
-static void display_lr(bool is_series)
+static void display_lr(void)
 {
     float L, R;
 
-    if(is_series) {
+    if(is_series_mode) {
         L = measurement_result.data.imp_params.Ls;
         R = measurement_result.data.imp_params.Rs;
     } else {
@@ -410,11 +410,11 @@ static void display_lr(bool is_series)
     value_to_display(&aux_value_display, R, LETTER_OMEGA, RESISTANCE_RANGE_MIN, RESISTANCE_RANGE_MAX);
 }
 
-static void display_lq(bool is_series)
+static void display_lq(void)
 {
     float L, Q;
 
-    if(is_series) {
+    if(is_series_mode) {
         L = measurement_result.data.imp_params.Ls;
     } else {
         L = measurement_result.data.imp_params.Lp;
@@ -426,11 +426,11 @@ static void display_lq(bool is_series)
     value_to_display(&aux_value_display, Q, LETTER_SPACE, Q_FACTOR_RANGE_MIN, Q_FACTOR_RANGE_MAX);
 }
 
-static void display_rq(bool is_series)
+static void display_rq(void)
 {
     float R, Q;
 
-    if(is_series) {
+    if(is_series_mode) {
         R = measurement_result.data.imp_params.Rs;
     } else {
         R = measurement_result.data.imp_params.Rp;
@@ -484,7 +484,8 @@ static void process_cmd(void)
             case DISP_CMD_CODE_SELECT_RANGE:
             case DISP_CMD_CODE_SELECT_SCHEME:
             case DISP_CMD_CODE_SELECT_VOLTAGE:
-
+            case DISP_CMD_CODE_SELECT_NONE:
+                control_display.selection = cmd.data.cmd_code >> DISP_CMD_CODE_SELECT_BIT_POS;
             break;
 
             default:
@@ -522,23 +523,23 @@ static void display_thread_func(void *argument)
 
         switch(reactance_mode) {
             case DISP_CMD_CODE_CR:
-                display_cr(is_series_mode);
+                display_cr();
             break;
 
             case DISP_CMD_CODE_CD:
-                display_cd(is_series_mode);
+                display_cd();
             break;
 
             case DISP_CMD_CODE_LR:
-                display_lr(is_series_mode);
+                display_lr();
             break;
 
             case DISP_CMD_CODE_LQ:
-                display_lq(is_series_mode);
+                display_lq();
             break;
 
             case DISP_CMD_CODE_RQ:
-                display_rq(is_series_mode);
+                display_rq();
             break;
         }
 
