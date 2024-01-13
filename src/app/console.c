@@ -246,12 +246,16 @@ static void impedance_cb(int argc, char* argv[])
         goto err_exit;
     }
 
-    if(str[0] == 'c') {
-        cmd.data.cmd_code = DISP_CMD_CODE_CAPACITANCE;
-    } else if(str[0] == 'l') {
-        cmd.data.cmd_code = DISP_CMD_CODE_INDUCTANCE;
-    } else if(str[0] == 'r') {
-        cmd.data.cmd_code = DISP_CMD_CODE_RESISTANCE;
+    if(strcmp(str, "cr") == 0) {
+        cmd.data.cmd_code = DISP_CMD_CODE_CR;
+    } else if(strcmp(str, "cd") == 0) {
+        cmd.data.cmd_code = DISP_CMD_CODE_CD;
+    } else if(strcmp(str, "lr") == 0) {
+        cmd.data.cmd_code = DISP_CMD_CODE_LR;
+    } else if(strcmp(str, "lq") == 0) {
+        cmd.data.cmd_code = DISP_CMD_CODE_LQ;
+    } else if(strcmp(str, "rq") == 0) {
+        cmd.data.cmd_code = DISP_CMD_CODE_RQ;
     } else {
         goto err_exit;
     }
@@ -262,7 +266,7 @@ static void impedance_cb(int argc, char* argv[])
     return;
 
 err_exit:
-    PUSH_STRING("Usage: impedance <c|l|r>");
+    PUSH_STRING("Usage: impedance <cr|cd|lr|lq>");
 }
 
 static void calibrate_cb(int argc, char* argv[])
