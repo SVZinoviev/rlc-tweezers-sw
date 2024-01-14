@@ -285,12 +285,13 @@ struct {
         {.pos_x = CTL_OFFSET_MODE_POS_X, .pos_y = CTL_OFFSET_MODE_POS_Y, .glyph_bmp = &control_block_font[CONTROL_SIN_NO_OFFS]},
         {.pos_x = CTL_FREQ_POS_X, .pos_y = CTL_FREQ_POS_Y, .glyph_bmp = &control_block_font[CONTROL_100Hz]},
     },
-    .selection = 0xF
+    .selection = 0x4
 };
 /**
  * @brief Control block glyphs update in display buffer.
  * 
  */
+static bool blink_flag = false;
 void update_control_block(void)
 {
     uint8_t scheme_code = CONTROL_CSER;
@@ -342,10 +343,16 @@ void update_control_block(void)
 
     // Finally, put them all to the display buffer
     for(size_t i = 0; i < CONTROL_GLYPHS_COUNT; i++) {
-        ch1116_put_bmp(ch1116, control_display.glyphs[i].glyph_bmp,
-                       control_display.glyphs[i].pos_x + CONTROL_POS_X,
-                       control_display.glyphs[i].pos_y + CONTROL_POS_Y);
+        if(i == control_display.selection && blink_flag) {
+            // Don't put this glyph
+        } else {
+            ch1116_put_bmp(ch1116, control_display.glyphs[i].glyph_bmp,
+                                control_display.glyphs[i].pos_x + CONTROL_POS_X,
+                                control_display.glyphs[i].pos_y + CONTROL_POS_Y);
+        }
     }
+
+    blink_flag = !blink_flag;
 }
 
 #define RESISTANCE_RANGE_MIN 12
@@ -518,7 +525,7 @@ static void display_thread_func(void *argument)
     ch1116_refresh_gram(ch1116);
 
     while(1) {
-        xQueueReceive(measurement_result_queue, &measurement_result.data, portMAX_DELAY);
+        xQueueReceive(measurement_result_queue, &measurement_result.data, 50);
 
         process_cmd();
 
