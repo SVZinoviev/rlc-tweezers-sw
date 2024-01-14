@@ -40,3 +40,6 @@ extern const struct bmp_s logo_sym;
 extern const struct bmp_s main_disp_font[26];
 extern const struct bmp_s aux_disp_font[26];
 extern const struct bmp_s control_block_font[25];
+
+#define BATTERY_STATES_CNT 4
+extern const struct bmp_s battery_sym[4];

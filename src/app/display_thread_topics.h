@@ -25,6 +25,11 @@
 #define DISP_CMD_CODE_SELECT_FREQ         0x00060000
 #define DISP_CMD_CODE_SELECT_NONE         0x000F0000
 
+#define DISP_CMD_CODE_BATTERY_0           0x00100000
+#define DISP_CMD_CODE_BATTERY_30          0x00200000
+#define DISP_CMD_CODE_BATTERY_60          0x00300000
+#define DISP_CMD_CODE_BATTERY_100         0x00400000
+#define DISP_CMD_CODE_BATTERY_CHARGE      0x00500000
 
 #define DISP_TOPIC_CMD_SIZE STRUCT_MEMBER_SIZE(display_cmd_topic_s, data)
 struct display_cmd_topic_s {

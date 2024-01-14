@@ -834,3 +834,45 @@ const struct bmp_s control_block_font[25] = {
     }
 };
 
+const uint8_t battery0_sym_bmp[12] = {
+    0xFE, 0x02, 0x03, 0x03, 0x02, 0xFE,
+    0x03, 0x02, 0x02, 0x02, 0x02, 0x03,
+};
+
+const uint8_t battery30_sym_bmp[12] = {
+    0xFE, 0x02, 0x83, 0x83, 0x02, 0xFE,
+    0x03, 0x02, 0x02, 0x02, 0x02, 0x03,
+};
+
+const uint8_t battery60_sym_bmp[12] = {
+    0xFE, 0x02, 0xA3, 0xA3, 0x02, 0xFE,
+    0x03, 0x02, 0x02, 0x02, 0x02, 0x03,
+};
+
+const uint8_t battery100_sym_bmp[12] = {
+    0xFE, 0x02, 0xAB, 0xAB, 0x02, 0xFE,
+    0x03, 0x02, 0x02, 0x02, 0x02, 0x03,
+};
+
+const struct bmp_s battery_sym[] = {
+    {
+        .px_width = 6,
+        .px_height = 10,
+        .bmp = &battery0_sym_bmp[0]
+    },
+    {
+        .px_width = 6,
+        .px_height = 10,
+        .bmp = &battery30_sym_bmp[0]
+    },
+    {
+        .px_width = 6,
+        .px_height = 10,
+        .bmp = &battery60_sym_bmp[0]
+    },
+    {
+        .px_width = 6,
+        .px_height = 10,
+        .bmp = &battery100_sym_bmp[0]
+    }
+};

@@ -93,12 +93,6 @@ struct glyph_s {
     uint8_t pos_y;
 };
 
-// Battery display
-struct {
-    struct glyph_s battery;
-    uint8_t level;
-} battery_display;
-
 /**
  * Values converter.
  * Lookup table. Converter funtion.
@@ -355,6 +349,53 @@ void update_control_block(void)
     blink_flag = !blink_flag;
 }
 
+// Battery display
+struct {
+    struct glyph_s battery;
+    uint32_t level_code;
+    uint8_t animate_cnt;
+} battery_display = {
+    .battery.glyph_bmp = &battery_sym[0],
+    .battery.pos_x = 121,
+    .battery.pos_y = 53,
+    .level_code = DISP_CMD_CODE_BATTERY_CHARGE,
+    .animate_cnt = 0
+};
+
+static void update_battery(void)
+{
+    switch (battery_display.level_code)
+    {
+        case DISP_CMD_CODE_BATTERY_0:
+            battery_display.battery.glyph_bmp = &battery_sym[0];
+            break;
+
+        case DISP_CMD_CODE_BATTERY_30:
+            battery_display.battery.glyph_bmp = &battery_sym[1];
+            break;
+
+        case DISP_CMD_CODE_BATTERY_60:
+            battery_display.battery.glyph_bmp = &battery_sym[2];
+            break;
+
+        case DISP_CMD_CODE_BATTERY_100:
+            battery_display.battery.glyph_bmp = &battery_sym[3];
+            break;
+
+        case DISP_CMD_CODE_BATTERY_CHARGE:
+                battery_display.battery.glyph_bmp = &battery_sym[battery_display.animate_cnt];
+                
+                if(++battery_display.animate_cnt == BATTERY_STATES_CNT) 
+                    battery_display.animate_cnt = 0;
+            break;
+
+        default:
+            battery_display.battery.glyph_bmp = &battery_sym[0];
+            break;
+    }
+    ch1116_put_bmp(ch1116, battery_display.battery.glyph_bmp, battery_display.battery.pos_x, battery_display.battery.pos_y);
+}
+
 #define RESISTANCE_RANGE_MIN 12
 #define RESISTANCE_RANGE_MAX 18
 
@@ -496,6 +537,13 @@ static void process_cmd(void)
                 control_display.selection = cmd.data.cmd_code >> DISP_CMD_CODE_SELECT_BIT_POS;
             break;
 
+            case DISP_CMD_CODE_BATTERY_0:
+            case DISP_CMD_CODE_BATTERY_30:
+            case DISP_CMD_CODE_BATTERY_60:
+            case DISP_CMD_CODE_BATTERY_100:
+                battery_display.level_code = cmd.data.cmd_code;
+            break;
+            
             default:
                 break;
         }
@@ -525,7 +573,7 @@ static void display_thread_func(void *argument)
     ch1116_refresh_gram(ch1116);
 
     while(1) {
-        xQueueReceive(measurement_result_queue, &measurement_result.data, 10);
+        xQueueReceive(measurement_result_queue, &measurement_result.data, 50);
 
         process_cmd();
 
@@ -555,6 +603,7 @@ static void display_thread_func(void *argument)
         update_value_display(&main_value_display);
         update_value_display(&aux_value_display);
         update_control_block();
+        update_battery();
         ch1116_refresh_gram(ch1116);
     }
 }
