@@ -13,7 +13,10 @@ struct measurement_result_topic_s {
         struct impedance_params imp_params;
         struct {
             uint32_t freq;
-            uint8_t range;
+            struct {
+                uint8_t n         :4;
+                uint8_t autorange :1;
+            } range;
             uint8_t test_voltage;
         } measurement_params;
     }data;

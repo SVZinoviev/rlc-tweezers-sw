@@ -334,11 +334,11 @@ void update_control_block(void)
     control_display.glyphs[CTL_FREQ].glyph_bmp = &control_block_font[freq_code];
 
     // Ranges
-    if(measurement_result.data.measurement_params.range == MEAS_CMD_CODE_RANGE_AUTO) {
+    if(measurement_result.data.measurement_params.range.autorange) {
         control_display.glyphs[CTL_RANGE].glyph_bmp = &control_block_font[CONTROL_A];
     } else {
         control_display.glyphs[CTL_RANGE].glyph_bmp = \
-        &control_block_font[measurement_result.data.measurement_params.range];
+        &control_block_font[measurement_result.data.measurement_params.range.n];
     }
 
     // Finally, put them all to the display buffer
@@ -525,7 +525,7 @@ static void display_thread_func(void *argument)
     ch1116_refresh_gram(ch1116);
 
     while(1) {
-        xQueueReceive(measurement_result_queue, &measurement_result.data, 50);
+        xQueueReceive(measurement_result_queue, &measurement_result.data, 10);
 
         process_cmd();
 

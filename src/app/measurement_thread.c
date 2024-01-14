@@ -243,7 +243,8 @@ static void measurement_thread_func(void* arg)
 
         // Publish calculated result
         topic_descr.data.measurement_params.freq = freq;
-        topic_descr.data.measurement_params.range = range + 1;
+        topic_descr.data.measurement_params.range.n = range + 1;
+        topic_descr.data.measurement_params.range.autorange = is_autorange_enabled;
         {
             struct topic_message_s msg;
             msg.len = sizeof(topic_descr.data);
