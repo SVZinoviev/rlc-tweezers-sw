@@ -4,7 +4,7 @@
 #include <string.h>
 
 #include "program-modules/ipc/topics.h"
-#include "adc.h"
+#include "measurement_adc.h"
 #include "pga.h"
 #include "wave_generator.h"
 #include "impedance_calc.h"

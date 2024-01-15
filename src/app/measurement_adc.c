@@ -1,4 +1,4 @@
-#include "adc.h"
+#include "measurement_adc.h"
 #include "spi.h"
 #include "gpio.h"
 #include "ext_interrupts.h"

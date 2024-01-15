@@ -10,7 +10,7 @@ TARGET = rlc-tweezers-v2
 # debug build?
 DEBUG = 1
 # optimization
-OPT = -Os
+OPT = -Og
 
 
 #######################################
@@ -33,7 +33,7 @@ export KFW_BUILD_DIR_PATH
 C_SOURCES +=  \
 src/app/main.c \
 src/app/pga.c \
-src/app/adc.c \
+src/app/measurement_adc.c \
 src/app/wave_generator.c \
 src/app/impedance_calc.c \
 src/app/console.c \
@@ -45,6 +45,7 @@ src/system/system_clock.c \
 src/system/system_stm32g4xx.c \
 src/system/system_timebase_tim.c \
 src/system/stm32g4xx_it.c \
+src/drivers/adc.c \
 src/drivers/tim.c \
 src/drivers/dma.c \
 src/drivers/dac.c \
