@@ -31,6 +31,12 @@
 #define nBAT_MEAS_PIN           GPIO_PIN_13
 #define nBAT_MEAS_PORT          GPIOC
 
+#define nCHARGE_PIN             GPIO_PIN_1
+#define nCHARGE_PORT            GPIOA
+
+#define USB_POWER_DET_PIN       GPIO_PIN_9
+#define USB_POWER_DET_PORT      GPIOB
+
 void GPIO_init(void)
 {
     GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -114,6 +120,20 @@ void GPIO_init(void)
     HAL_GPIO_Init(nBAT_MEAS_PORT, &GPIO_InitStruct);
     HAL_GPIO_WritePin(nBAT_MEAS_PORT, GPIO_InitStruct.Pin, GPIO_PIN_SET);
 
+    // Battery charge pin
+    GPIO_InitStruct.Pin = nCHARGE_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(nCHARGE_PORT, &GPIO_InitStruct);
+
+    // USB power det
+    GPIO_InitStruct.Pin = USB_POWER_DET_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+    GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+    HAL_GPIO_Init(USB_POWER_DET_PORT, &GPIO_InitStruct);
+
     // MCO PIN
     // GPIO_InitStruct.Pin = MCO_PIN;
     // GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
@@ -159,4 +179,14 @@ void GPIO_set_filter_low_freq(bool is_set)
 void GPIO_battery_measurement_enable(bool is_enabled)
 {
     HAL_GPIO_WritePin(nBAT_MEAS_PORT, nBAT_MEAS_PIN, is_enabled ? GPIO_PIN_RESET : GPIO_PIN_SET);
+}
+
+bool GPIO_is_usb_on_power_state()
+{
+    return HAL_GPIO_ReadPin(USB_POWER_DET_PIN, USB_POWER_DET_PORT) == GPIO_PIN_SET;
+}
+
+bool GPIO_is_charging_state()
+{
+    return HAL_GPIO_ReadPin(nCHARGE_PIN, nBAT_MEAS_PORT) == GPIO_PIN_RESET;
 }
