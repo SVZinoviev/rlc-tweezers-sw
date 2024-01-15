@@ -16,4 +16,6 @@ bool GPIO_get_ads127l11_drdy_pin(void);
 
 void GPIO_set_filter_low_freq(bool is_set);
 
+void GPIO_battery_measurement_enable(bool is_enabled);
+
 #endif

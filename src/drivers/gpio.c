@@ -28,6 +28,9 @@
 #define MCO_PIN                 GPIO_PIN_8
 #define MCO_PORT                GPIOA
 
+#define nBAT_MEAS_PIN           GPIO_PIN_13
+#define nBAT_MEAS_PORT          GPIOC
+
 void GPIO_init(void)
 {
     GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -103,6 +106,14 @@ void GPIO_init(void)
     HAL_GPIO_Init(FILT_MODE_PORT, &GPIO_InitStruct);
     HAL_GPIO_WritePin(FILT_MODE_PORT, GPIO_InitStruct.Pin, GPIO_PIN_RESET);
 
+    // Battery measurement enable
+    GPIO_InitStruct.Pin = nBAT_MEAS_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Pull = GPIO_NOPULL;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
+    HAL_GPIO_Init(nBAT_MEAS_PORT, &GPIO_InitStruct);
+    HAL_GPIO_WritePin(nBAT_MEAS_PORT, GPIO_InitStruct.Pin, GPIO_PIN_SET);
+
     // MCO PIN
     // GPIO_InitStruct.Pin = MCO_PIN;
     // GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
@@ -143,4 +154,9 @@ bool GPIO_get_ads127l11_drdy_pin(void)
 void GPIO_set_filter_low_freq(bool is_set)
 {
     HAL_GPIO_WritePin(FILT_MODE_PORT, FILT_MODE_PIN, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+
+void GPIO_battery_measurement_enable(bool is_enabled)
+{
+    HAL_GPIO_WritePin(nBAT_MEAS_PORT, nBAT_MEAS_PIN, is_enabled ? GPIO_PIN_RESET : GPIO_PIN_SET);
 }

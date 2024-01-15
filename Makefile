@@ -40,6 +40,7 @@ src/app/console.c \
 src/app/measurement_thread.c \
 src/app/display_fonts.c \
 src/app/display_thread.c \
+src/app/power_manager.c \
 src/system/system_error.c \
 src/system/system_clock.c \
 src/system/system_stm32g4xx.c \
