@@ -290,17 +290,28 @@ void update_control_block(void)
 {
     uint8_t scheme_code = CONTROL_CSER;
     uint8_t freq_code = CONTROL_100Hz;
+    uint8_t aux_mode = CONTROL_D;
 
     // Obtain scheme, series parallel, inductance or capacitance
     switch (reactance_mode)
     {
         case DISP_CMD_CODE_CR:
+            aux_mode = CONTROL_R;
+            scheme_code = is_series_mode ? CONTROL_CSER : CONTROL_CPAR;
+            break;
+
         case DISP_CMD_CODE_CD:
+            aux_mode = CONTROL_D;
             scheme_code = is_series_mode ? CONTROL_CSER : CONTROL_CPAR;
             break;
 
         case DISP_CMD_CODE_LR:
+            aux_mode = CONTROL_R;
+            scheme_code = is_series_mode ? CONTROL_LSER : CONTROL_LPAR;
+            break;
+
         case DISP_CMD_CODE_LQ:
+            aux_mode = CONTROL_Q;
             scheme_code = is_series_mode ? CONTROL_LSER : CONTROL_LPAR;
             break;
 
@@ -308,6 +319,7 @@ void update_control_block(void)
             break;
     }
 
+    control_display.glyphs[CTL_AUX_MODE].glyph_bmp = &control_block_font[aux_mode];
     control_display.glyphs[CTL_SCHEME].glyph_bmp = &control_block_font[scheme_code];
 
     // Frequency code
