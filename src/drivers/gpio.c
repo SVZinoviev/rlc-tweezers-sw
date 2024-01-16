@@ -183,10 +183,10 @@ void GPIO_battery_measurement_enable(bool is_enabled)
 
 bool GPIO_is_usb_on_power_state()
 {
-    return HAL_GPIO_ReadPin(USB_POWER_DET_PIN, USB_POWER_DET_PORT) == GPIO_PIN_SET;
+    return HAL_GPIO_ReadPin(USB_POWER_DET_PORT, USB_POWER_DET_PIN) == GPIO_PIN_SET;
 }
 
 bool GPIO_is_charging_state()
 {
-    return HAL_GPIO_ReadPin(nCHARGE_PIN, nBAT_MEAS_PORT) == GPIO_PIN_RESET;
+    return HAL_GPIO_ReadPin(nCHARGE_PORT, nCHARGE_PIN) == GPIO_PIN_RESET;
 }
