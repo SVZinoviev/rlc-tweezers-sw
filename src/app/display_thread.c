@@ -38,7 +38,7 @@ static QueueHandle_t measurement_result_queue = NULL;
 static struct topic_subs_s cmd_topic;
 static void on_cmd_cb(struct  topic_message_s *msg);
 static QueueHandle_t cmd_queue = NULL;
-#define CMD_QUEUE_SIZE 1
+#define CMD_QUEUE_SIZE 4
 
 static uint32_t reactance_mode = DISP_CMD_CODE_CR;
 static bool is_series_mode = true;
@@ -279,7 +279,7 @@ struct {
         {.pos_x = CTL_OFFSET_MODE_POS_X, .pos_y = CTL_OFFSET_MODE_POS_Y, .glyph_bmp = &control_block_font[CONTROL_SIN_NO_OFFS]},
         {.pos_x = CTL_FREQ_POS_X, .pos_y = CTL_FREQ_POS_Y, .glyph_bmp = &control_block_font[CONTROL_100Hz]},
     },
-    .selection = 0x4
+    .selection = DISP_CMD_CODE_SELECT_NONE >> DISP_CMD_CODE_SELECT_BIT_POS
 };
 /**
  * @brief Control block glyphs update in display buffer.
@@ -541,6 +541,7 @@ static void process_cmd(void)
             case DISP_CMD_CODE_BATTERY_30:
             case DISP_CMD_CODE_BATTERY_60:
             case DISP_CMD_CODE_BATTERY_100:
+            case DISP_CMD_CODE_BATTERY_CHARGE:
                 battery_display.level_code = cmd.data.cmd_code;
             break;
             

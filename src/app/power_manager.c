@@ -1,4 +1,7 @@
 #include "power_manager.h"
+#include "program-modules/ipc/topics.h"
+
+#include "display_thread_topics.h"
 
 #include "adc.h"
 #include "gpio.h"
@@ -32,13 +35,43 @@ int power_manager_init(void)
 }
 
 static uint32_t adc_value;
+static struct topic_message_s power_mngr_message;
+struct display_cmd_topic_s power_mngr_message_data;
+#define ADC_REF_mV 3100
+#define ADC_DIV 2
+#define BATTERY_mV_0   3250
+#define BATTERY_mV_30  3600
+#define BATTERY_mV_60  3750
+#define BATTERY_mV_100 4050
+
 static void power_manager_thread_func(void* argument)
 {
+    power_mngr_message.len = DISP_TOPIC_CMD_SIZE;
+    power_mngr_message.p_data = (void *)&power_mngr_message_data;
+
     while(true) {
         GPIO_battery_measurement_enable(true);
         vTaskDelay(1);
         ADC1_get_value(0, &adc_value);
         GPIO_battery_measurement_enable(false);
-        vTaskDelay(10);
+        vTaskDelay(100);
+
+        adc_value = ADC_DIV * ((adc_value * ADC_REF_mV) / 4096);
+
+        if(GPIO_is_charging_state()) {
+            power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_CHARGE;
+        } else {
+            if(adc_value > BATTERY_mV_100) {
+                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_100;
+            } if(adc_value <= BATTERY_mV_100 && adc_value > BATTERY_mV_60) {
+                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_60;
+            } if(adc_value <= BATTERY_mV_60 && adc_value > BATTERY_mV_30) {
+                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_30;
+            } if(adc_value <= BATTERY_mV_0) {
+                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_0;
+            }
+        }
+
+        topics_publish(DISP_CMD_TOPIC_NAME, &power_mngr_message);
     }
 }
