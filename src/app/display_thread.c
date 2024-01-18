@@ -364,13 +364,17 @@ void update_control_block(void)
 // Battery display
 struct {
     struct glyph_s battery;
+    struct glyph_s power_sym;
     uint32_t level_code;
     uint8_t animate_cnt;
 } battery_display = {
     .battery.glyph_bmp = &battery_sym[0],
     .battery.pos_x = 121,
     .battery.pos_y = 53,
-    .level_code = DISP_CMD_CODE_BATTERY_CHARGE,
+    .power_sym.glyph_bmp = &charge_sym,
+    .power_sym.pos_x = 56,
+    .power_sym.pos_y = 23,
+    .level_code = DISP_CMD_CODE_BATTERY_0,
     .animate_cnt = 0
 };
 
@@ -390,15 +394,19 @@ static void update_battery(void)
             battery_display.battery.glyph_bmp = &battery_sym[2];
             break;
 
+        case DISP_CMD_CODE_BATTERY_CHARGED:
+            ch1116_put_bmp(ch1116, battery_display.power_sym.glyph_bmp, battery_display.power_sym.pos_x, battery_display.power_sym.pos_y);
         case DISP_CMD_CODE_BATTERY_100:
             battery_display.battery.glyph_bmp = &battery_sym[3];
             break;
 
-        case DISP_CMD_CODE_BATTERY_CHARGE:
+        case DISP_CMD_CODE_BATTERY_CHARGING:
                 battery_display.battery.glyph_bmp = &battery_sym[battery_display.animate_cnt];
                 
                 if(++battery_display.animate_cnt == BATTERY_STATES_CNT) 
                     battery_display.animate_cnt = 0;
+
+                ch1116_put_bmp(ch1116, battery_display.power_sym.glyph_bmp, battery_display.power_sym.pos_x, battery_display.power_sym.pos_y);
             break;
 
         default:
@@ -553,7 +561,8 @@ static void process_cmd(void)
             case DISP_CMD_CODE_BATTERY_30:
             case DISP_CMD_CODE_BATTERY_60:
             case DISP_CMD_CODE_BATTERY_100:
-            case DISP_CMD_CODE_BATTERY_CHARGE:
+            case DISP_CMD_CODE_BATTERY_CHARGING:
+            case DISP_CMD_CODE_BATTERY_CHARGED:
                 battery_display.level_code = cmd.data.cmd_code;
             break;
             
@@ -561,6 +570,45 @@ static void process_cmd(void)
                 break;
         }
     }
+}
+
+static void main_display_handler(void)
+{
+    switch(reactance_mode) {
+        case DISP_CMD_CODE_CR:
+            display_cr();
+        break;
+
+        case DISP_CMD_CODE_CD:
+            display_cd();
+        break;
+
+        case DISP_CMD_CODE_LR:
+            display_lr();
+        break;
+
+        case DISP_CMD_CODE_LQ:
+            display_lq();
+        break;
+
+        case DISP_CMD_CODE_RQ:
+            display_rq();
+        break;
+    }
+
+    ch1116_clear_screen(ch1116, 0x00);
+    update_value_display(&main_value_display);
+    update_value_display(&aux_value_display);
+    update_control_block();
+    update_battery();
+    ch1116_refresh_gram(ch1116);
+}
+
+static void battery_charge_display_handler()
+{
+    ch1116_clear_screen(ch1116, 0x00);
+    update_battery();
+    ch1116_refresh_gram(ch1116);
 }
 
 static void display_thread_func(void *argument)
@@ -576,48 +624,27 @@ static void display_thread_func(void *argument)
     ch1116 = ch1116_create(&ch1116_if, CH1116_I2C_ADDRESS << 1);
 
     ch1116_clear_screen(ch1116, 0x00);
-    //ch1116_put_bmp(ch1116, &logo_sym, 0, 0);
-    //ch1116_refresh_gram(ch1116);
+    ch1116_put_bmp(ch1116, &logo_sym, 0, 0);
+    ch1116_refresh_gram(ch1116);
 
-    // Display logo for some time
-    //vTaskDelay(100);
+    //Display logo for some time
+    vTaskDelay(100);
 
     ch1116_clear_screen(ch1116, 0x00);
     ch1116_refresh_gram(ch1116);
 
     while(1) {
-        xQueueReceive(measurement_result_queue, &measurement_result.data, 50);
-
+        xQueueReceive(measurement_result_queue, &measurement_result.data, 0);
         process_cmd();
 
-        switch(reactance_mode) {
-            case DISP_CMD_CODE_CR:
-                display_cr();
-            break;
-
-            case DISP_CMD_CODE_CD:
-                display_cd();
-            break;
-
-            case DISP_CMD_CODE_LR:
-                display_lr();
-            break;
-
-            case DISP_CMD_CODE_LQ:
-                display_lq();
-            break;
-
-            case DISP_CMD_CODE_RQ:
-                display_rq();
-            break;
+        if(battery_display.level_code == DISP_CMD_CODE_BATTERY_CHARGED ||
+           battery_display.level_code == DISP_CMD_CODE_BATTERY_CHARGING) {
+            battery_charge_display_handler();
+        } else {
+            main_display_handler();
         }
 
-        ch1116_clear_screen(ch1116, 0x00);
-        update_value_display(&main_value_display);
-        update_value_display(&aux_value_display);
-        update_control_block();
-        update_battery();
-        ch1116_refresh_gram(ch1116);
+        vTaskDelay(50);
     }
 }
 

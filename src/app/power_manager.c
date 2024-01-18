@@ -42,7 +42,7 @@ struct display_cmd_topic_s power_mngr_message_data;
 #define BATTERY_mV_0   3250
 #define BATTERY_mV_30  3600
 #define BATTERY_mV_60  3750
-#define BATTERY_mV_100 4050
+#define BATTERY_mV_100 4000
 
 static void power_manager_thread_func(void* argument)
 {
@@ -58,8 +58,14 @@ static void power_manager_thread_func(void* argument)
 
         adc_value = ADC_DIV * ((adc_value * ADC_REF_mV) / 4096);
 
-        if(GPIO_is_charging_state()) {
-            power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_CHARGE;
+        power_mngr_message_data.data.cmd_code = 0;
+
+        if(GPIO_is_usb_on_power_state()) {
+            if(GPIO_is_charging_state()) {
+                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_CHARGING;
+            } else {
+                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_CHARGED;
+            }
         } else {
             if(adc_value > BATTERY_mV_100) {
                 power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_100;
