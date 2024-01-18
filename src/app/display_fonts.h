@@ -43,3 +43,4 @@ extern const struct bmp_s control_block_font[25];
 
 #define BATTERY_STATES_CNT 4
 extern const struct bmp_s battery_sym[4];
+extern const struct bmp_s charge_sym;
