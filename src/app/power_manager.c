@@ -42,7 +42,23 @@ struct display_cmd_topic_s power_mngr_message_data;
 #define BATTERY_mV_0   3250
 #define BATTERY_mV_30  3600
 #define BATTERY_mV_60  3750
-#define BATTERY_mV_100 4000
+#define BATTERY_mV_100 4500
+#define BATTERY_RANGE_HYST_mV 10
+#define BATTERY_RANGES_COUNT (sizeof(battery_ranges)/sizeof(uint32_t))
+
+static struct battery_range_s {
+    uint32_t begin_mV;
+    uint32_t end_mV;
+    uint32_t charge_state_code;
+};
+
+static const struct battery_range_s battery_ranges[] = {
+    {.begin_mV = 0,             .end_mV = BATTERY_mV_0,   .charge_state_code = DISP_CMD_CODE_BATTERY_0},
+    {.begin_mV = BATTERY_mV_0,  .end_mV = BATTERY_mV_30,  .charge_state_code = DISP_CMD_CODE_BATTERY_30},
+    {.begin_mV = BATTERY_mV_30, .end_mV = BATTERY_mV_60,  .charge_state_code = DISP_CMD_CODE_BATTERY_60},
+    {.begin_mV = BATTERY_mV_60, .end_mV = BATTERY_mV_100, .charge_state_code = DISP_CMD_CODE_BATTERY_100}
+};
+static uint8_t battery_range_idx = 0;
 
 static void power_manager_thread_func(void* argument)
 {
@@ -58,7 +74,7 @@ static void power_manager_thread_func(void* argument)
 
         adc_value = ADC_DIV * ((adc_value * ADC_REF_mV) / 4096);
 
-        power_mngr_message_data.data.cmd_code = 0;
+        power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_100;
 
         if(GPIO_is_usb_on_power_state()) {
             if(GPIO_is_charging_state()) {
@@ -67,15 +83,17 @@ static void power_manager_thread_func(void* argument)
                 power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_CHARGED;
             }
         } else {
-            if(adc_value > BATTERY_mV_100) {
-                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_100;
-            } if(adc_value <= BATTERY_mV_100 && adc_value > BATTERY_mV_60) {
-                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_60;
-            } if(adc_value <= BATTERY_mV_60 && adc_value > BATTERY_mV_30) {
-                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_30;
-            } if(adc_value <= BATTERY_mV_0) {
-                power_mngr_message_data.data.cmd_code = DISP_CMD_CODE_BATTERY_0;
+            for(uint8_t i = 0; i < BATTERY_RANGES_COUNT; i++) {
+                if( adc_value > (battery_ranges[battery_range_idx].end_mV + BATTERY_RANGE_HYST_mV ) &&
+                    battery_range_idx != (BATTERY_RANGES_COUNT - 1)) {
+                    battery_range_idx++;
+                } else if( adc_value < battery_ranges[battery_range_idx].begin_mV &&
+                           battery_range_idx != 0) {
+                    battery_range_idx--;
+                }
             }
+
+            power_mngr_message_data.data.cmd_code = battery_ranges[battery_range_idx].charge_state_code;
         }
 
         topics_publish(DISP_CMD_TOPIC_NAME, &power_mngr_message);
