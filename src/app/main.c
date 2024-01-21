@@ -17,10 +17,12 @@
 #include "program-modules/ipc/topics.h"
 #include "measurement_thread_topics.h"
 #include "display_thread_topics.h"
+#include "power_manager_thread_topics.h"
 
 static struct topic_s meas_topic;
 static struct topic_s meas_cmd_topic;
 static struct topic_s display_cmd_topic;
+static struct topic_s power_manager_data_topic;
 
 int main(void)
 {
@@ -61,6 +63,7 @@ int main(void)
     topics_register(MEASUREMENT_TOPIC_RESULT_NAME, &meas_topic);
     topics_register(MEASUREMENT_TOPIC_CMD_NAME, &meas_cmd_topic);
     topics_register(DISP_CMD_TOPIC_NAME, &display_cmd_topic);
+    topics_register(PWR_MGR_TOPIC_NAME, &power_manager_data_topic);
 
     //Init threads
     measurement_thread_create();

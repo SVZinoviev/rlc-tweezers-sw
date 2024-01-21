@@ -1,6 +1,7 @@
 #include "display_thread.h"
 #include "display_fonts.h"
 #include "display_thread_topics.h"
+#include "power_manager_thread_topics.h"
 
 #include <stdio.h>
 
@@ -39,6 +40,12 @@ static struct topic_subs_s cmd_topic;
 static void on_cmd_cb(struct  topic_message_s *msg);
 static QueueHandle_t cmd_queue = NULL;
 #define CMD_QUEUE_SIZE 4
+
+// Power manager topic
+static struct topic_subs_s pwr_topic;
+static void on_pwr_cb(struct  topic_message_s *msg);
+static QueueHandle_t pwr_queue = NULL;
+#define PWR_QUEUE_SIZE 4
 
 static uint32_t reactance_mode = DISP_CMD_CODE_CR;
 static bool is_series_mode = true;
@@ -374,7 +381,7 @@ struct {
     .power_sym.glyph_bmp = &charge_sym,
     .power_sym.pos_x = 56,
     .power_sym.pos_y = 23,
-    .level_code = DISP_CMD_CODE_BATTERY_0,
+    .level_code = PWR_MGR_TOPIC_BATTERY_0,
     .animate_cnt = 0
 };
 
@@ -382,25 +389,25 @@ static void update_battery(void)
 {
     switch (battery_display.level_code)
     {
-        case DISP_CMD_CODE_BATTERY_0:
+        case PWR_MGR_TOPIC_BATTERY_0:
             battery_display.battery.glyph_bmp = &battery_sym[0];
             break;
 
-        case DISP_CMD_CODE_BATTERY_30:
+        case PWR_MGR_TOPIC_BATTERY_30:
             battery_display.battery.glyph_bmp = &battery_sym[1];
             break;
 
-        case DISP_CMD_CODE_BATTERY_60:
+        case PWR_MGR_TOPIC_BATTERY_60:
             battery_display.battery.glyph_bmp = &battery_sym[2];
             break;
 
-        case DISP_CMD_CODE_BATTERY_CHARGED:
+        case PWR_MGR_TOPIC_BATTERY_CHARGED:
             ch1116_put_bmp(ch1116, battery_display.power_sym.glyph_bmp, battery_display.power_sym.pos_x, battery_display.power_sym.pos_y);
-        case DISP_CMD_CODE_BATTERY_100:
+        case PWR_MGR_TOPIC_BATTERY_100:
             battery_display.battery.glyph_bmp = &battery_sym[3];
             break;
 
-        case DISP_CMD_CODE_BATTERY_CHARGING:
+        case PWR_MGR_TOPIC_BATTERY_CHARGING:
                 battery_display.battery.glyph_bmp = &battery_sym[battery_display.animate_cnt];
                 
                 if(++battery_display.animate_cnt == BATTERY_STATES_CNT) 
@@ -521,6 +528,11 @@ static void on_cmd_cb(struct topic_message_s *msg)
     xQueueSendToBack(cmd_queue, msg->p_data, 0);
 }
 
+static void on_pwr_cb(struct topic_message_s *msg)
+{
+    xQueueSendToBack(pwr_queue, msg->p_data, 0);
+}
+
 static void process_cmd(void)
 {
     struct display_cmd_topic_s cmd;
@@ -556,16 +568,28 @@ static void process_cmd(void)
             case DISP_CMD_CODE_SELECT_NONE:
                 control_display.selection = cmd.data.cmd_code >> DISP_CMD_CODE_SELECT_BIT_POS;
             break;
-
-            case DISP_CMD_CODE_BATTERY_0:
-            case DISP_CMD_CODE_BATTERY_30:
-            case DISP_CMD_CODE_BATTERY_60:
-            case DISP_CMD_CODE_BATTERY_100:
-            case DISP_CMD_CODE_BATTERY_CHARGING:
-            case DISP_CMD_CODE_BATTERY_CHARGED:
-                battery_display.level_code = cmd.data.cmd_code;
-            break;
             
+            default:
+                break;
+        }
+    }
+}
+
+void process_pwr(void)
+{
+    struct power_manager_data_topic_s pwr;
+    if(xQueueReceive(pwr_queue, &pwr, 0) == pdPASS) {
+        switch (pwr.data.cmd_code)
+        {
+            case PWR_MGR_TOPIC_BATTERY_0:
+            case PWR_MGR_TOPIC_BATTERY_30:
+            case PWR_MGR_TOPIC_BATTERY_60:
+            case PWR_MGR_TOPIC_BATTERY_100:
+            case PWR_MGR_TOPIC_BATTERY_CHARGED:
+            case PWR_MGR_TOPIC_BATTERY_CHARGING:
+                battery_display.level_code = pwr.data.cmd_code;
+            break;
+
             default:
                 break;
         }
@@ -620,6 +644,7 @@ static void display_thread_func(void *argument)
 
     topics_subscribe(MEASUREMENT_TOPIC_RESULT_NAME, &data_topic, on_data_cb);
     topics_subscribe(DISP_CMD_TOPIC_NAME, &cmd_topic, on_cmd_cb);
+    topics_subscribe(PWR_MGR_TOPIC_NAME, &pwr_topic, on_pwr_cb);
 
     ch1116 = ch1116_create(&ch1116_if, CH1116_I2C_ADDRESS << 1);
 
@@ -636,9 +661,10 @@ static void display_thread_func(void *argument)
     while(1) {
         xQueueReceive(measurement_result_queue, &measurement_result.data, 0);
         process_cmd();
+        process_pwr();
 
-        if(battery_display.level_code == DISP_CMD_CODE_BATTERY_CHARGED ||
-           battery_display.level_code == DISP_CMD_CODE_BATTERY_CHARGING) {
+        if(battery_display.level_code == PWR_MGR_TOPIC_BATTERY_CHARGED ||
+           battery_display.level_code == PWR_MGR_TOPIC_BATTERY_CHARGING) {
             battery_charge_display_handler();
         } else {
             main_display_handler();
@@ -654,8 +680,9 @@ int display_thread_create(void)
 
     measurement_result_queue = xQueueCreate(MEASUREMENT_RESULT_QUEUE_SIZE, MEASUREMENT_TOPIC_RESULT_SIZE);
     cmd_queue = xQueueCreate(CMD_QUEUE_SIZE, DISP_TOPIC_CMD_SIZE);
+    pwr_queue = xQueueCreate(PWR_QUEUE_SIZE, PWR_MGR_TOPIC_SIZE);
 
-    if(measurement_result_queue == NULL || cmd_queue == NULL) {
+    if(measurement_result_queue == NULL || cmd_queue == NULL || pwr_queue == NULL) {
         ret = -1;
         goto exit;
     }
