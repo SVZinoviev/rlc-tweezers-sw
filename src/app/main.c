@@ -13,6 +13,7 @@
 #include "measurement_thread.h"
 #include "display_thread.h"
 #include "power_manager.h"
+#include "control_thread.h"
 
 #include "program-modules/ipc/topics.h"
 #include "measurement_thread_topics.h"
@@ -68,6 +69,7 @@ int main(void)
     //Init threads
     measurement_thread_create();
     display_thread_create();
+    control_thread_create();
 
     vTaskStartScheduler();
 
