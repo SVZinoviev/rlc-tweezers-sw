@@ -37,6 +37,15 @@
 #define USB_POWER_DET_PIN       GPIO_PIN_9
 #define USB_POWER_DET_PORT      GPIOB
 
+#define BUTTON_CW_PIN           GPIO_PIN_6
+#define BUTTON_CW_PORT          GPIOB
+
+#define BUTTON_CCW_PIN          GPIO_PIN_3
+#define BUTTON_CCW_PORT         GPIOB
+
+#define BUTTON_PUSH_PIN         GPIO_PIN_4
+#define BUTTON_PUSH_PORT        GPIOB
+
 void GPIO_init(void)
 {
     GPIO_InitTypeDef GPIO_InitStruct = {0};
@@ -133,6 +142,25 @@ void GPIO_init(void)
     GPIO_InitStruct.Pull = GPIO_PULLDOWN;
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
     HAL_GPIO_Init(USB_POWER_DET_PORT, &GPIO_InitStruct);
+
+    // CW, CCW, PUSH buttons
+    GPIO_InitStruct.Pin = BUTTON_CW_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(BUTTON_CW_PORT, &GPIO_InitStruct);
+
+    GPIO_InitStruct.Pin = BUTTON_CCW_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(BUTTON_CCW_PORT, &GPIO_InitStruct);
+
+    GPIO_InitStruct.Pin = BUTTON_PUSH_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(BUTTON_PUSH_PORT, &GPIO_InitStruct);
 
     // MCO PIN
     // GPIO_InitStruct.Pin = MCO_PIN;

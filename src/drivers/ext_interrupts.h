@@ -5,7 +5,8 @@
 
 /// @addtogroup External interrupts control module
 /// @{
-
+#define EXTI_PREEMPT_PRIO 5
+#define EXTI_SUB_PRIO     0
 
 /// @brief Initializes EXTI lines. 
 /// @param  No
