@@ -218,3 +218,18 @@ bool GPIO_is_charging_state()
 {
     return HAL_GPIO_ReadPin(nCHARGE_PORT, nCHARGE_PIN) == GPIO_PIN_RESET;
 }
+
+bool GPIO_is_cw_pressed()
+{
+    return HAL_GPIO_ReadPin(BUTTON_CW_PORT, BUTTON_CW_PIN) == GPIO_PIN_RESET;
+}
+
+bool GPIO_is_ccw_pressed()
+{
+    return HAL_GPIO_ReadPin(BUTTON_CCW_PORT, BUTTON_CCW_PIN) == GPIO_PIN_RESET;
+}
+
+bool GPIO_is_push_pressed()
+{
+    return HAL_GPIO_ReadPin(BUTTON_PUSH_PORT, BUTTON_PUSH_PIN) == GPIO_PIN_RESET;
+}
