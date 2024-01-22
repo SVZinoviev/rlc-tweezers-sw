@@ -16,7 +16,7 @@ static StaticTask_t control_task_h;
 static StackType_t control_task_stack[CONTROL_TASK_STACK_SIZE];
 
 // Local buttons events queue
-#define BUTTONS_QUEUE_SIZE 3
+#define BUTTONS_QUEUE_SIZE 1
 #define BUTTONS_QUEUE_ITEM_SIZE 1
 static QueueHandle_t buttons_queue;
 enum {
@@ -29,6 +29,8 @@ enum {
 #define BUTTON_CW_EXTI_LINE     6
 #define BUTTON_CCW_EXTI_LINE    3
 #define BUTTON_PUSH_EXTI_LINE   4
+
+#define BUTTON_DEBOUNCE_TIME 5
 
 #define LOG(...)       console_logger_message(LOG_LL_INFO, "BUTTONS", __VA_ARGS__)
 #define LOG_TEXT(text) console_logger_message(LOG_LL_INFO, "BUTTONS", text)
@@ -65,7 +67,18 @@ static void control_thread_func(void *argument)
 
     while(1) {
         if(xQueueReceive(buttons_queue, &button_code, 100)) {
-            LOG("Button %s", button_code == BUTTON_CW ? "CW" : button_code == BUTTON_CCW ? "CCW" : "PUSH");
+            vTaskDelay(BUTTON_DEBOUNCE_TIME);
+            if(GPIO_is_cw_pressed()) {
+                LOG("Button CW");
+            }
+
+            if(GPIO_is_ccw_pressed()) {
+                LOG("Button CCW");
+            }
+            
+            if(GPIO_is_push_pressed()) {
+                LOG("Button PUSH");
+            }
         }
     }
 }
