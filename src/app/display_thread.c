@@ -565,8 +565,11 @@ static void process_cmd(void)
             case DISP_CMD_CODE_SELECT_RANGE:
             case DISP_CMD_CODE_SELECT_SCHEME:
             case DISP_CMD_CODE_SELECT_VOLTAGE:
+                control_display.selection = (cmd.data.cmd_code >> DISP_CMD_CODE_SELECT_BIT_POS) - 1;
+                break;
+
             case DISP_CMD_CODE_SELECT_NONE:
-                control_display.selection = cmd.data.cmd_code >> DISP_CMD_CODE_SELECT_BIT_POS;
+                control_display.selection = DISP_CMD_CODE_SELECT_NONE >> DISP_CMD_CODE_SELECT_BIT_POS;
             break;
             
             default:
