@@ -42,15 +42,15 @@ static const char backspace[] = "\b \b";
 // Commands
 static void range_cb(int argc, char* argv[]);
 static void freq_cb(int argc, char* argv[]);
-static void mode_cb(int argc, char* argv[]);
-static void impedance_cb(int argc, char* argv[]);
+static void aux_cb(int argc, char* argv[]);
+static void scheme_cb(int argc, char* argv[]);
 static void calibrate_cb(int argc, char* argv[]);
 static void calibrate_ph_cb(int argc, char* argv[]);
 static void filter_set_cb(int argc, char* argv[]);
 static struct console_command_s cmd_list[] = { {.name = "range", .cb = range_cb},
                                                {.name = "freq", .cb = freq_cb},
-                                               {.name = "mode", .cb = mode_cb},
-                                               {.name = "impedance", .cb = impedance_cb},
+                                               {.name = "aux", .cb = aux_cb},
+                                               {.name = "scheme", .cb = scheme_cb},
                                                {.name = "calibrate", .cb = calibrate_cb},
                                                {.name = "calibrate-ph", .cb = calibrate_ph_cb},
                                                {.name = "filt", .cb = filter_set_cb},
@@ -209,7 +209,7 @@ static void freq_cb(int argc, char* argv[])
     topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
 }
 
-static void mode_cb(int argc, char* argv[])
+static void aux_cb(int argc, char* argv[])
 {
     struct topic_message_s msg;
     struct display_cmd_topic_s cmd;
@@ -219,10 +219,10 @@ static void mode_cb(int argc, char* argv[])
         goto err_exit;
     }
 
-    if(str[0] == 's') {
-        cmd.data.cmd_code = DISP_CMD_CODE_SERIES_MODE;
-    } else if(str[0] == 'p') {
-        cmd.data.cmd_code = DISP_CMD_CODE_PARALLEL_MODE;
+    if(str[0] == 'q' || str[0] == 'd') {
+        cmd.data.cmd_code = DISP_CMD_CODE_AUX_DQ;
+    } else if(str[0] == 'r') {
+        cmd.data.cmd_code = DISP_CMD_CODE_AUX_R;
     } else {
         goto err_exit;
     }
@@ -233,10 +233,10 @@ static void mode_cb(int argc, char* argv[])
     return;
 
 err_exit:
-    PUSH_STRING("Usage: mode <s|p>");
+    PUSH_STRING("Usage: mode <q|d|r>");
 }
 
-static void impedance_cb(int argc, char* argv[])
+static void scheme_cb(int argc, char* argv[])
 {
     struct topic_message_s msg;
     struct display_cmd_topic_s cmd;
@@ -246,16 +246,14 @@ static void impedance_cb(int argc, char* argv[])
         goto err_exit;
     }
 
-    if(strcmp(str, "cr") == 0) {
-        cmd.data.cmd_code = DISP_CMD_CODE_CR;
-    } else if(strcmp(str, "cd") == 0) {
-        cmd.data.cmd_code = DISP_CMD_CODE_CD;
-    } else if(strcmp(str, "lr") == 0) {
-        cmd.data.cmd_code = DISP_CMD_CODE_LR;
-    } else if(strcmp(str, "lq") == 0) {
-        cmd.data.cmd_code = DISP_CMD_CODE_LQ;
-    } else if(strcmp(str, "rq") == 0) {
-        cmd.data.cmd_code = DISP_CMD_CODE_RQ;
+    if(strcmp(str, "cpar") == 0) {
+        cmd.data.cmd_code = DISP_CMD_CODE_PARALLEL_C_MODE;
+    } else if(strcmp(str, "cser") == 0) {
+        cmd.data.cmd_code = DISP_CMD_CODE_SERIES_C_MODE;
+    } else if(strcmp(str, "lpar") == 0) {
+        cmd.data.cmd_code = DISP_CMD_CODE_PARALLEL_L_MODE;
+    } else if(strcmp(str, "lser") == 0) {
+        cmd.data.cmd_code = DISP_CMD_CODE_SERIES_L_MODE;
     } else {
         goto err_exit;
     }
@@ -266,7 +264,7 @@ static void impedance_cb(int argc, char* argv[])
     return;
 
 err_exit:
-    PUSH_STRING("Usage: impedance <cr|cd|lr|lq>");
+    PUSH_STRING("Usage: scheme <cpar|cser|lpar|lser>");
 }
 
 static void calibrate_cb(int argc, char* argv[])

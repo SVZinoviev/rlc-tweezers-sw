@@ -47,8 +47,8 @@ static void on_pwr_cb(struct  topic_message_s *msg);
 static QueueHandle_t pwr_queue = NULL;
 #define PWR_QUEUE_SIZE 4
 
-static uint32_t reactance_mode = DISP_CMD_CODE_CR;
-static bool is_series_mode = true;
+static uint32_t scheme_mode = DISP_CMD_CODE_SERIES_C_MODE;
+static uint32_t aux_mode = DISP_CMD_CODE_AUX_DQ;
 
 // Formatter
 struct range_s {
@@ -297,36 +297,40 @@ void update_control_block(void)
 {
     uint8_t scheme_code = CONTROL_CSER;
     uint8_t freq_code = CONTROL_100Hz;
-    uint8_t aux_mode = CONTROL_D;
+    uint8_t aux_code = CONTROL_D;
+    bool is_C = true;
 
     // Obtain scheme, series parallel, inductance or capacitance
-    switch (reactance_mode)
-    {
-        case DISP_CMD_CODE_CR:
-            aux_mode = CONTROL_R;
-            scheme_code = is_series_mode ? CONTROL_CSER : CONTROL_CPAR;
-            break;
+    switch(scheme_code) {
+        case DISP_CMD_CODE_PARALLEL_C_MODE:
+            scheme_code = CONTROL_CPAR;
+        break;
 
-        case DISP_CMD_CODE_CD:
-            aux_mode = CONTROL_D;
-            scheme_code = is_series_mode ? CONTROL_CSER : CONTROL_CPAR;
-            break;
+        case DISP_CMD_CODE_PARALLEL_L_MODE:
+            is_C = false;
+            scheme_code = CONTROL_LPAR;
+        break;
 
-        case DISP_CMD_CODE_LR:
-            aux_mode = CONTROL_R;
-            scheme_code = is_series_mode ? CONTROL_LSER : CONTROL_LPAR;
-            break;
+        case DISP_CMD_CODE_SERIES_C_MODE:
+            scheme_code = CONTROL_CSER;
+        break;
 
-        case DISP_CMD_CODE_LQ:
-            aux_mode = CONTROL_Q;
-            scheme_code = is_series_mode ? CONTROL_LSER : CONTROL_LPAR;
-            break;
-
-        default:
-            break;
+        case DISP_CMD_CODE_SERIES_L_MODE:
+            is_C = false;
+            scheme_code = CONTROL_LSER;
+        break;
+    }
+    
+    if(aux_mode == DISP_CMD_CODE_AUX_R) {
+        aux_code = CONTROL_R;
+    } else {
+        if(is_C)
+            aux_code = CONTROL_D;
+        else
+            aux_code = CONTROL_Q;
     }
 
-    control_display.glyphs[CTL_AUX_MODE].glyph_bmp = &control_block_font[aux_mode];
+    control_display.glyphs[CTL_AUX_MODE].glyph_bmp = &control_block_font[aux_code];
     control_display.glyphs[CTL_SCHEME].glyph_bmp = &control_block_font[scheme_code];
 
     // Frequency code
@@ -442,7 +446,7 @@ static void display_cr(void)
 {
     float C, R;
 
-    if(is_series_mode) {
+    if(scheme_mode == DISP_CMD_CODE_SERIES_C_MODE) {
         C = measurement_result.data.imp_params.Cs;
         R = measurement_result.data.imp_params.Rs;
     } else {
@@ -458,7 +462,7 @@ static void display_cd(void)
 {
     float C, D;
 
-    if(is_series_mode) {
+    if(scheme_mode == DISP_CMD_CODE_SERIES_C_MODE) {
         C = measurement_result.data.imp_params.Cs;
     } else {
         C = measurement_result.data.imp_params.Cp;
@@ -474,7 +478,7 @@ static void display_lr(void)
 {
     float L, R;
 
-    if(is_series_mode) {
+    if(scheme_mode == DISP_CMD_CODE_SERIES_L_MODE) {
         L = measurement_result.data.imp_params.Ls;
         R = measurement_result.data.imp_params.Rs;
     } else {
@@ -490,7 +494,7 @@ static void display_lq(void)
 {
     float L, Q;
 
-    if(is_series_mode) {
+    if(scheme_mode == DISP_CMD_CODE_SERIES_L_MODE) {
         L = measurement_result.data.imp_params.Ls;
     } else {
         L = measurement_result.data.imp_params.Lp;
@@ -506,7 +510,8 @@ static void display_rq(void)
 {
     float R, Q;
 
-    if(is_series_mode) {
+    if(scheme_mode == DISP_CMD_CODE_SERIES_L_MODE ||
+       scheme_mode == DISP_CMD_CODE_SERIES_C_MODE) {
         R = measurement_result.data.imp_params.Rs;
     } else {
         R = measurement_result.data.imp_params.Rp;
@@ -540,23 +545,16 @@ static void process_cmd(void)
     if(xQueueReceive(cmd_queue, &cmd, 0) == pdPASS) {
         switch (cmd.data.cmd_code)
         {
-            case DISP_CMD_CODE_CR:
-            case DISP_CMD_CODE_CD:
-            case DISP_CMD_CODE_LR:
-            case DISP_CMD_CODE_LQ:
-                reactance_mode = cmd.data.cmd_code;
-                break;
-            
-            case DISP_CMD_CODE_PARALLEL_MODE:
-            {
-                is_series_mode = false;
-            }
+            case DISP_CMD_CODE_PARALLEL_C_MODE:
+            case DISP_CMD_CODE_PARALLEL_L_MODE:
+            case DISP_CMD_CODE_SERIES_C_MODE:
+            case DISP_CMD_CODE_SERIES_L_MODE:
+                scheme_mode = cmd.data.cmd_code;
                 break;
 
-            case DISP_CMD_CODE_SERIES_MODE:
-            {
-                is_series_mode = true;
-            }
+            case DISP_CMD_CODE_AUX_DQ:
+            case DISP_CMD_CODE_AUX_R:
+                aux_mode = cmd.data.cmd_code;;
                 break;
 
             case DISP_CMD_CODE_SELECT_DQR:
@@ -601,26 +599,22 @@ void process_pwr(void)
 
 static void main_display_handler(void)
 {
-    switch(reactance_mode) {
-        case DISP_CMD_CODE_CR:
-            display_cr();
-        break;
-
-        case DISP_CMD_CODE_CD:
+    if(scheme_mode == DISP_CMD_CODE_PARALLEL_C_MODE ||
+       scheme_mode == DISP_CMD_CODE_SERIES_C_MODE)
+    {
+        if(aux_mode == DISP_CMD_CODE_AUX_DQ)
             display_cd();
-        break;
+        else
+            display_cr();
+    }
 
-        case DISP_CMD_CODE_LR:
-            display_lr();
-        break;
-
-        case DISP_CMD_CODE_LQ:
+    if(scheme_mode == DISP_CMD_CODE_PARALLEL_L_MODE ||
+       scheme_mode == DISP_CMD_CODE_SERIES_L_MODE)
+    {
+        if(aux_mode == DISP_CMD_CODE_AUX_DQ)
             display_lq();
-        break;
-
-        case DISP_CMD_CODE_RQ:
-            display_rq();
-        break;
+        else
+            display_lr();
     }
 
     ch1116_clear_screen(ch1116, 0x00);

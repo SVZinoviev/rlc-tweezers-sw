@@ -6,14 +6,13 @@
 #define DISP_CMD_TOPIC_NAME "DISP"
 
 // Measure parameters display modes
-#define DISP_CMD_CODE_CR                  0x00000100
-#define DISP_CMD_CODE_CD                  0x00000200
-#define DISP_CMD_CODE_LR                  0x00000300
-#define DISP_CMD_CODE_LQ                  0x00000400
-#define DISP_CMD_CODE_RQ                  0x00000500
+#define DISP_CMD_CODE_AUX_DQ              0x00000100
+#define DISP_CMD_CODE_AUX_R               0x00000200
 
-#define DISP_CMD_CODE_SERIES_MODE         0x00001000
-#define DISP_CMD_CODE_PARALLEL_MODE       0x00002000
+#define DISP_CMD_CODE_SERIES_L_MODE       0x00001000
+#define DISP_CMD_CODE_SERIES_C_MODE       0x00002000
+#define DISP_CMD_CODE_PARALLEL_L_MODE     0x00003000
+#define DISP_CMD_CODE_PARALLEL_C_MODE     0x00004000
 
 #define DISP_CMD_CODE_SELECT_BIT_POS      16
 
