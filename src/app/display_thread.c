@@ -301,7 +301,7 @@ void update_control_block(void)
     bool is_C = true;
 
     // Obtain scheme, series parallel, inductance or capacitance
-    switch(scheme_code) {
+    switch(scheme_mode) {
         case DISP_CMD_CODE_PARALLEL_C_MODE:
             scheme_code = CONTROL_CPAR;
         break;
