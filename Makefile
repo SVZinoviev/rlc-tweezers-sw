@@ -168,7 +168,8 @@ kaikki-framework/free-rtos \
 kaikki-framework/program-modules/ipc \
 kaikki-framework/ic-drivers/ch1116 \
 kaikki-framework/program-modules/shell \
-kaikki-framework/program-modules/math/sin-cos-lut
+kaikki-framework/program-modules/math/sin-cos-lut \
+kaikki-framework/program-modules/fsm
 
 
 # compile gcc flags
@@ -241,6 +242,8 @@ $(BUILD_DIR):
 clean:
 	-rm -fR $(BUILD_DIR)
   
+tests:
+	$(MAKE) --directory=kaikki-framework/tests
 #######################################
 # dependencies
 #######################################
