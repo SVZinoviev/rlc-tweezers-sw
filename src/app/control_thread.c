@@ -1,12 +1,19 @@
 #include "control_thread.h"
-#include "ext_interrupts.h"
 #include "console.h"
+#include "display_thread_topics.h"
+#include "measurement_thread_topics.h"
 
+#include "program-modules/fsm/fsm_base.h"
+#include "ext_interrupts.h"
+#include "gpio.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "queue.h"
 
-// Thread
+/**
+ * @brief COntrol task RTOS definitions
+ * 
+ */
 #define CONTROL_TASK_PRIORITY    1
 #define CONTROL_TASK_STACK_SIZE (4 * configMINIMAL_STACK_SIZE)
 
@@ -15,25 +22,237 @@ static TaskHandle_t control_task_handle = NULL;
 static StaticTask_t control_task_h;
 static StackType_t control_task_stack[CONTROL_TASK_STACK_SIZE];
 
-// Local buttons events queue
-#define BUTTONS_QUEUE_SIZE 1
+/**
+ * @brief Buttons events queue and signals
+ * @brief EXTI lines to config
+ * @brief BUTTON_DEBOUNCE_TIME - in ticks should be set to exclude
+ *        false transitions on buttons
+ */
+#define BUTTONS_QUEUE_SIZE      1
 #define BUTTONS_QUEUE_ITEM_SIZE 1
 static QueueHandle_t buttons_queue;
-enum {
+enum button_code_n {
     BUTTON_CW,
     BUTTON_CCW,
     BUTTON_PUSH
 };
 
-// Buttons EXTI lines
 #define BUTTON_CW_EXTI_LINE     6
 #define BUTTON_CCW_EXTI_LINE    3
 #define BUTTON_PUSH_EXTI_LINE   4
 
-#define BUTTON_DEBOUNCE_TIME 5
+#define BUTTON_DEBOUNCE_TIME    5
 
+
+/**
+ * @brief Logger wrappers
+ * 
+ */
 #define LOG(...)       console_logger_message(LOG_LL_INFO, "BUTTONS", __VA_ARGS__)
 #define LOG_TEXT(text) console_logger_message(LOG_LL_INFO, "BUTTONS", text)
+
+
+/**
+ * @brief Control block menu's. Containing each menu point selectable items.
+ * 
+ */
+#define LUT32_MAX_INDEX(LUT) (sizeof(LUT)/sizeof(uint32_t) - 1)
+static const uint32_t disp_aux_dqr_lut[] = {
+    DISP_CMD_CODE_AUX_DQ,
+    DISP_CMD_CODE_AUX_R};
+static const uint32_t meas_range_lut[] = {
+    MEAS_CMD_CODE_RANGE_AUTO,
+    MEAS_CMD_CODE_RANGE_1,
+    MEAS_CMD_CODE_RANGE_2,
+    MEAS_CMD_CODE_RANGE_3,
+    MEAS_CMD_CODE_RANGE_4,
+    MEAS_CMD_CODE_RANGE_5,
+    MEAS_CMD_CODE_RANGE_6,
+    MEAS_CMD_CODE_RANGE_7
+};
+static const uint32_t disp_series_parallel_lut[] = {
+    DISP_CMD_CODE_SERIES_C_MODE,
+    DISP_CMD_CODE_PARALLEL_C_MODE,
+    DISP_CMD_CODE_SERIES_L_MODE,
+    DISP_CMD_CODE_PARALLEL_L_MODE
+};
+static const uint32_t meas_freq_lut[] = {
+    MEAS_CMD_CODE_FREQ100,
+    MEAS_CMD_CODE_FREQ1k,
+    MEAS_CMD_CODE_FREQ10k
+};
+
+static void disp_cmd_sender(uint32_t cmd);
+static void meas_cmd_sender(uint32_t cmd);
+
+static uint8_t control_block_menu_index = 0;
+static struct control_block_menu_item_s {
+    uint8_t index;
+    uint8_t index_max;
+    const uint32_t selector_code;
+    const uint32_t *p_lut;
+    void (*cmd_sender)(uint32_t cmd);
+} control_block_menu_items[] = {
+    {0, LUT32_MAX_INDEX(disp_aux_dqr_lut),         DISP_CMD_CODE_SELECT_DQR,    disp_aux_dqr_lut,         disp_cmd_sender},
+    {0, LUT32_MAX_INDEX(meas_range_lut),           DISP_CMD_CODE_SELECT_RANGE,  meas_range_lut,           meas_cmd_sender},
+    {0, LUT32_MAX_INDEX(disp_series_parallel_lut), DISP_CMD_CODE_SELECT_SCHEME, disp_series_parallel_lut, disp_cmd_sender},
+    {0, LUT32_MAX_INDEX(meas_freq_lut),            DISP_CMD_CODE_SELECT_FREQ,   meas_freq_lut,            meas_cmd_sender}
+};
+#define CONTROL_BLOCK_MENU_ITEMS sizeof(control_block_menu_items)/sizeof(struct control_block_menu_item_s)
+// ------- End of control block menu ------
+
+
+// Control State Machine
+enum {
+    UX_FSM_EVT_BUTTON_SHORT_PUSH,
+    UX_FSM_EVT_BUTTON_CW,
+    UX_FSM_EVT_BUTTON_CCW
+};
+
+// State structures forward declarations
+static const struct fsm_base_state_s ux_idle_state;
+static const struct fsm_base_state_s ux_control_block_select_state;
+static const struct fsm_base_transition_s ux_idle_state_transitions[];
+static const struct fsm_base_transition_s ux_control_block_select_transitions[];
+
+static void ux_idle_state_func();
+static void ux_idle_state_to_select_state_func();
+
+static void ux_control_block_select_state_func();
+static void ux_control_block_select_exit_func();
+static void ux_control_block_select_on_push_transition();
+static void ux_control_block_select_on_cw_transition();
+static void ux_control_block_select_on_ccw_transition();
+
+// Transitions
+static const struct fsm_base_transition_s ux_idle_state_transitions[] = {
+    {UX_FSM_EVT_BUTTON_SHORT_PUSH, &ux_control_block_select_state, ux_idle_state_to_select_state_func}
+};
+static const struct fsm_base_transition_s ux_control_block_select_transitions[] = {
+    {UX_FSM_EVT_BUTTON_SHORT_PUSH,  &ux_control_block_select_state,     ux_control_block_select_on_push_transition},
+    {UX_FSM_EVT_BUTTON_CCW,         &ux_control_block_select_state,     ux_control_block_select_on_ccw_transition},
+    {UX_FSM_EVT_BUTTON_CW,          &ux_control_block_select_state,     ux_control_block_select_on_cw_transition}
+};
+
+// IDLE state
+static const struct fsm_base_state_s ux_idle_state = {
+    NULL,
+    ux_idle_state_func,
+    NULL,
+    ux_idle_state_transitions,
+    STATE_TRANSITIONS_COUNT(ux_idle_state_transitions)
+};
+
+// SELECT state
+static const struct fsm_base_state_s ux_control_block_select_state = {
+    NULL,
+    ux_control_block_select_state_func,
+    ux_control_block_select_exit_func,
+    ux_control_block_select_transitions,
+    STATE_TRANSITIONS_COUNT(ux_control_block_select_transitions)
+};
+
+// FSM states & transitions functions
+// ------- IDLE state -----------
+static void ux_idle_state_func()
+{
+    // No action
+}
+
+static void ux_idle_state_to_select_state_func()
+{
+    control_block_menu_index = 0;
+    uint32_t selector = control_block_menu_items[control_block_menu_index].selector_code;
+    disp_cmd_sender(selector);
+}
+// ------ END OF IDLE STATE -------
+
+// ------- SELECT state -----------
+static void ux_control_block_select_state_func()
+{
+    // no action
+}
+
+// Disable display selector highlighting on exit from control block
+static void ux_control_block_select_exit_func()
+{
+    disp_cmd_sender(DISP_CMD_CODE_SELECT_NONE);
+}
+
+// Change selector on PUSH
+static void ux_control_block_select_on_push_transition()
+{
+    control_block_menu_index++;
+    if(control_block_menu_index > (CONTROL_BLOCK_MENU_ITEMS - 1)) {
+        control_block_menu_index = 0;
+    }
+
+    uint32_t selector = control_block_menu_items[control_block_menu_index].selector_code;
+    disp_cmd_sender(selector);
+}
+
+// Change selected value on CW
+static void ux_control_block_select_on_cw_transition()
+{
+    struct control_block_menu_item_s *mi = &control_block_menu_items[control_block_menu_index];
+    
+    mi->index++;
+    if(mi->index > mi->index_max) {
+        mi->index = 0;
+    }
+
+    mi->cmd_sender(mi->p_lut[mi->index]);
+}
+
+// Change selected value on CCW
+static void ux_control_block_select_on_ccw_transition()
+{
+   struct control_block_menu_item_s *mi = &control_block_menu_items[control_block_menu_index];
+    
+    if(mi->index != 0) {
+        mi->index--;
+    } else {
+        mi->index = mi->index_max;
+    }
+
+    mi->cmd_sender(mi->p_lut[mi->index]);
+}
+// ------- END OF SELECT STATE --------
+
+/**
+ * @brief Helper function to send commands to the measurement module
+ * 
+ * @param cmd_code - code to send, should be from MEAS topic
+ */
+static void meas_cmd_sender(uint32_t cmd_code)
+{
+    struct topic_message_s msg;
+    struct measurement_cmd_topic_s cmd;
+
+    cmd.data.parameter = 0;
+    cmd.data.cmd_code = cmd_code;
+
+    msg.p_data = &cmd;
+    msg.len = MEASUREMENT_TOPIC_CMD_SIZE;
+    topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
+}
+
+/**
+ * @brief Helper to send commands to the display module
+ * 
+ * @param cmd_code - code to send, should be from DISP topic
+ */
+static void disp_cmd_sender(uint32_t cmd_code)
+{
+    struct topic_message_s msg;
+    struct display_cmd_topic_s cmd;
+
+    cmd.data.cmd_code = cmd_code;
+
+    msg.p_data = &cmd;
+    msg.len = DISP_TOPIC_CMD_SIZE;
+    topics_publish(DISP_CMD_TOPIC_NAME, &msg);
+}
 
 static void button_cw_callback(void)
 {
@@ -56,7 +275,14 @@ static void button_push_callback(void)
 static void control_thread_func(void *argument)
 {
     uint8_t button_code;
+    // FSM context structure
+    struct fsm_base_s ux_fsm;
+
     buttons_queue = xQueueCreate(BUTTONS_QUEUE_SIZE, BUTTONS_QUEUE_ITEM_SIZE);
+
+    // Initialize UX FSM
+    ux_fsm.pending_evt = FSM_BASE_NO_EVENT;
+    ux_fsm.state = &ux_idle_state;
 
     ext_interrupts_set_cb(BUTTON_CW_EXTI_LINE, button_cw_callback);
     ext_interrupts_set_cb(BUTTON_CCW_EXTI_LINE, button_ccw_callback);
@@ -70,15 +296,20 @@ static void control_thread_func(void *argument)
             vTaskDelay(BUTTON_DEBOUNCE_TIME);
             if(GPIO_is_cw_pressed()) {
                 LOG("Button CW");
+                ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CW;
             }
 
             if(GPIO_is_ccw_pressed()) {
                 LOG("Button CCW");
+                ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CCW;
             }
-            
+
             if(GPIO_is_push_pressed()) {
                 LOG("Button PUSH");
+                ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_SHORT_PUSH;
             }
+
+            fsm_base_execute(&ux_fsm);
         }
     }
 }
