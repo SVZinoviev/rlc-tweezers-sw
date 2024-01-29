@@ -42,6 +42,7 @@ enum button_code_n {
 #define BUTTON_PUSH_EXTI_LINE   4
 
 #define BUTTON_DEBOUNCE_TIME    5
+#define BUTTON_LONG_PRESS       200
 
 
 /**
@@ -105,6 +106,7 @@ static struct control_block_menu_item_s {
 // Control State Machine
 enum {
     UX_FSM_EVT_BUTTON_SHORT_PUSH,
+    UX_FSM_EVT_BUTTON_LONG_PUSH,
     UX_FSM_EVT_BUTTON_CW,
     UX_FSM_EVT_BUTTON_CCW
 };
@@ -130,6 +132,7 @@ static const struct fsm_base_transition_s ux_idle_state_transitions[] = {
 };
 static const struct fsm_base_transition_s ux_control_block_select_transitions[] = {
     {UX_FSM_EVT_BUTTON_SHORT_PUSH,  &ux_control_block_select_state,     ux_control_block_select_on_push_transition},
+    {UX_FSM_EVT_BUTTON_LONG_PUSH,   &ux_idle_state,                     ux_control_block_select_exit_func},
     {UX_FSM_EVT_BUTTON_CCW,         &ux_control_block_select_state,     ux_control_block_select_on_ccw_transition},
     {UX_FSM_EVT_BUTTON_CW,          &ux_control_block_select_state,     ux_control_block_select_on_cw_transition}
 };
@@ -298,24 +301,38 @@ static void control_thread_func(void *argument)
     }
 
     while(1) {
-        if(xQueueReceive(buttons_queue, &button_code, 100)) {
-            vTaskDelay(BUTTON_DEBOUNCE_TIME);
-            if(GPIO_is_cw_pressed()) {
-                LOG("Button CW");
-                ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CW;
-            }
+        if(xQueueReceive(buttons_queue, &button_code, portMAX_DELAY)) {
+            // Wait BUTTON_DEBOUNCE_TIME for one more signal - it'll be bouncing.
+            if(xQueueReceive(buttons_queue, &button_code, BUTTON_DEBOUNCE_TIME) == pdFAIL) {
+                if(button_code == BUTTON_CW) {
+                    LOG("Button CW");
+                    ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CW;
+                }
 
-            if(GPIO_is_ccw_pressed()) {
-                LOG("Button CCW");
-                ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CCW;
-            }
+                if(button_code == BUTTON_CCW) {
+                    LOG("Button CCW");
+                    ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CCW;
+                }
 
-            if(GPIO_is_push_pressed()) {
-                LOG("Button PUSH");
-                ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_SHORT_PUSH;
-            }
+                if(button_code == BUTTON_PUSH) {
+                    LOG("Button PUSH");
+                    {
+                        int32_t push_timer = BUTTON_LONG_PRESS;
 
-            fsm_base_execute(&ux_fsm);
+                        // Wait if there is a long press
+                        while(GPIO_is_push_pressed() && --push_timer) {
+                            vTaskDelay(1);
+                        }
+
+                        if(push_timer)
+                            ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_SHORT_PUSH;
+                        else
+                            ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_LONG_PUSH;
+                    }
+                }
+
+                fsm_base_execute(&ux_fsm);
+            }
         }
     }
 }
