@@ -35,6 +35,13 @@ static struct measurement_result_topic_s measurement_result;
 static QueueHandle_t measurement_result_queue = NULL;
 #define MEASUREMENT_RESULT_QUEUE_SIZE 1
 
+// Meas CMD topic
+static struct topic_subs_s meas_cmd_topic;
+static void on_meas_cmd_cb(struct topic_message_s *msg);
+static struct measurement_cmd_topic_s meas_cmd;
+static QueueHandle_t measurement_cmd_queue = NULL;
+#define MEASUREMENT_CMD_QUEUE_SIZE 1
+
 // Cmd topic
 static struct topic_subs_s cmd_topic;
 static void on_cmd_cb(struct  topic_message_s *msg);
@@ -49,6 +56,8 @@ static QueueHandle_t pwr_queue = NULL;
 
 static uint32_t scheme_mode = DISP_CMD_CODE_SERIES_C_MODE;
 static uint32_t aux_mode = DISP_CMD_CODE_AUX_DQ;
+static uint32_t freq_mode = MEAS_CMD_CODE_FREQ100;
+static uint32_t range_mode = MEAS_CMD_CODE_RANGE_AUTO;
 
 // Formatter
 struct range_s {
@@ -334,16 +343,16 @@ void update_control_block(void)
     control_display.glyphs[CTL_SCHEME].glyph_bmp = &control_block_font[scheme_code];
 
     // Frequency code
-    switch(measurement_result.data.measurement_params.freq) {
-        case 100:
+    switch(freq_mode) {
+        case MEAS_CMD_CODE_FREQ100:
             freq_code = CONTROL_100Hz;
         break;
 
-        case 1000:
+        case MEAS_CMD_CODE_FREQ1k:
             freq_code = CONTROL_1kHz;
         break;
 
-        case 10000:
+        case MEAS_CMD_CODE_FREQ10k:
             freq_code = CONTROL_10kHz;
         break;
     }
@@ -351,11 +360,11 @@ void update_control_block(void)
     control_display.glyphs[CTL_FREQ].glyph_bmp = &control_block_font[freq_code];
 
     // Ranges
-    if(measurement_result.data.measurement_params.range.autorange) {
+    if(range_mode == MEAS_CMD_CODE_RANGE_AUTO) {
         control_display.glyphs[CTL_RANGE].glyph_bmp = &control_block_font[CONTROL_A];
     } else {
         control_display.glyphs[CTL_RANGE].glyph_bmp = \
-        &control_block_font[measurement_result.data.measurement_params.range.n];
+        &control_block_font[range_mode >> MEAS_CMD_RANGE_BIT_POS];
     }
 
     // Finally, put them all to the display buffer
@@ -528,6 +537,11 @@ static void on_data_cb(struct topic_message_s *msg)
     xQueueSendToBack(measurement_result_queue, msg->p_data, 0);
 }
 
+static void on_meas_cmd_cb(struct topic_message_s *msg)
+{
+    xQueueSendToBack(measurement_cmd_queue, msg->p_data, 0);
+}
+
 static void on_cmd_cb(struct topic_message_s *msg)
 {
     xQueueSendToBack(cmd_queue, msg->p_data, 0);
@@ -572,6 +586,30 @@ static void process_cmd(void)
             
             default:
                 break;
+        }
+    }
+}
+
+void process_meas_cmd(void)
+{
+    if(xQueueReceive(measurement_cmd_queue, &meas_cmd, 0) == pdPASS) {
+        switch(meas_cmd.data.cmd_code) {
+            case MEAS_CMD_CODE_FREQ100:
+            case MEAS_CMD_CODE_FREQ10k:
+            case MEAS_CMD_CODE_FREQ1k:
+                freq_mode = meas_cmd.data.cmd_code;
+            break;
+
+            case MEAS_CMD_CODE_RANGE_1:
+            case MEAS_CMD_CODE_RANGE_2:
+            case MEAS_CMD_CODE_RANGE_3:
+            case MEAS_CMD_CODE_RANGE_4:
+            case MEAS_CMD_CODE_RANGE_5:
+            case MEAS_CMD_CODE_RANGE_6:
+            case MEAS_CMD_CODE_RANGE_7:
+            case MEAS_CMD_CODE_RANGE_AUTO:
+                range_mode = meas_cmd.data.cmd_code;
+            break;
         }
     }
 }
@@ -640,6 +678,7 @@ static void display_thread_func(void *argument)
     vTaskDelay(100);
 
     topics_subscribe(MEASUREMENT_TOPIC_RESULT_NAME, &data_topic, on_data_cb);
+    topics_subscribe(MEASUREMENT_TOPIC_CMD_NAME, &meas_cmd_topic, on_meas_cmd_cb);
     topics_subscribe(DISP_CMD_TOPIC_NAME, &cmd_topic, on_cmd_cb);
     topics_subscribe(PWR_MGR_TOPIC_NAME, &pwr_topic, on_pwr_cb);
 
@@ -657,6 +696,7 @@ static void display_thread_func(void *argument)
 
     while(1) {
         xQueueReceive(measurement_result_queue, &measurement_result.data, 0);
+        process_meas_cmd();
         process_cmd();
         process_pwr();
 
@@ -676,10 +716,14 @@ int display_thread_create(void)
     int ret = 0;
 
     measurement_result_queue = xQueueCreate(MEASUREMENT_RESULT_QUEUE_SIZE, MEASUREMENT_TOPIC_RESULT_SIZE);
+    measurement_cmd_queue = xQueueCreate(MEASUREMENT_CMD_QUEUE_SIZE, MEASUREMENT_TOPIC_CMD_SIZE);
     cmd_queue = xQueueCreate(CMD_QUEUE_SIZE, DISP_TOPIC_CMD_SIZE);
     pwr_queue = xQueueCreate(PWR_QUEUE_SIZE, PWR_MGR_TOPIC_SIZE);
 
-    if(measurement_result_queue == NULL || cmd_queue == NULL || pwr_queue == NULL) {
+    if(measurement_result_queue == NULL ||
+       cmd_queue == NULL ||
+       pwr_queue == NULL ||
+       measurement_cmd_queue == NULL) {
         ret = -1;
         goto exit;
     }
