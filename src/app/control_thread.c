@@ -98,7 +98,7 @@ static struct control_block_menu_item_s {
     {0, LUT32_MAX_INDEX(disp_series_parallel_lut), DISP_CMD_CODE_SELECT_SCHEME, disp_series_parallel_lut, disp_cmd_sender},
     {0, LUT32_MAX_INDEX(meas_freq_lut),            DISP_CMD_CODE_SELECT_FREQ,   meas_freq_lut,            meas_cmd_sender}
 };
-#define CONTROL_BLOCK_MENU_ITEMS sizeof(control_block_menu_items)/sizeof(struct control_block_menu_item_s)
+#define CONTROL_BLOCK_MENU_ITEMS_NUM sizeof(control_block_menu_items)/sizeof(struct control_block_menu_item_s)
 // ------- End of control block menu ------
 
 
@@ -183,7 +183,7 @@ static void ux_control_block_select_exit_func()
 static void ux_control_block_select_on_push_transition()
 {
     control_block_menu_index++;
-    if(control_block_menu_index > (CONTROL_BLOCK_MENU_ITEMS - 1)) {
+    if(control_block_menu_index > (CONTROL_BLOCK_MENU_ITEMS_NUM - 1)) {
         control_block_menu_index = 0;
     }
 
@@ -290,6 +290,12 @@ static void control_thread_func(void *argument)
     ext_interrupts_enable(BUTTON_CW_EXTI_LINE);
     ext_interrupts_enable(BUTTON_CCW_EXTI_LINE);
     ext_interrupts_enable(BUTTON_PUSH_EXTI_LINE);
+
+    for(size_t i = 0; i < CONTROL_BLOCK_MENU_ITEMS_NUM; i++) {
+        struct control_block_menu_item_s *p;
+        p = &control_block_menu_items[i];
+        p->cmd_sender(p->p_lut[p->index]);
+    }
 
     while(1) {
         if(xQueueReceive(buttons_queue, &button_code, 100)) {
