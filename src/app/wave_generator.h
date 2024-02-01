@@ -14,6 +14,7 @@ void wave_generator_set_frequency_10kHz(void);
 void wave_generator_set_frequency_1kHz(void);
 void wave_generator_set_frequency_100Hz(void);
 
+void wave_generator_set_amplitude(uint16_t amplitude_mV);
 void wave_generator_set_frequency_Hz(uint16_t freq_Hz);
 
 #endif
