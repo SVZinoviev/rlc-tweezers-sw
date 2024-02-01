@@ -58,6 +58,7 @@ static uint32_t scheme_mode = DISP_CMD_CODE_SERIES_C_MODE;
 static uint32_t aux_mode = DISP_CMD_CODE_AUX_DQ;
 static uint32_t freq_mode = MEAS_CMD_CODE_FREQ100;
 static uint32_t range_mode = MEAS_CMD_CODE_RANGE_AUTO;
+static uint32_t voltage_mode = MEAS_CMD_CODE_VOLTAGE_1V;
 
 // Formatter
 struct range_s {
@@ -307,6 +308,7 @@ void update_control_block(void)
     uint8_t scheme_code = CONTROL_CSER;
     uint8_t freq_code = CONTROL_100Hz;
     uint8_t aux_code = CONTROL_D;
+    uint8_t volt_code = CONTROL_1P0V;
     bool is_C = true;
 
     // Obtain scheme, series parallel, inductance or capacitance
@@ -339,8 +341,13 @@ void update_control_block(void)
             aux_code = CONTROL_Q;
     }
 
+    if(voltage_mode == MEAS_CMD_CODE_VOLTAGE_100mV) {
+        volt_code = CONTROL_0P1V;
+    }
+
     control_display.glyphs[CTL_AUX_MODE].glyph_bmp = &control_block_font[aux_code];
     control_display.glyphs[CTL_SCHEME].glyph_bmp = &control_block_font[scheme_code];
+    control_display.glyphs[CTL_VOLT].glyph_bmp = &control_block_font[volt_code];
 
     // Frequency code
     switch(freq_mode) {
@@ -610,6 +617,11 @@ void process_meas_cmd(void)
             case MEAS_CMD_CODE_RANGE_AUTO:
                 range_mode = meas_cmd.data.cmd_code;
             break;
+
+            case MEAS_CMD_CODE_VOLTAGE_100mV:
+            case MEAS_CMD_CODE_VOLTAGE_1V:
+                voltage_mode = meas_cmd.data.cmd_code;
+            break;
         }
     }
 }
@@ -707,7 +719,7 @@ static void display_thread_func(void *argument)
             main_display_handler();
         }
 
-        vTaskDelay(50);
+        vTaskDelay(25);
     }
 }
 
