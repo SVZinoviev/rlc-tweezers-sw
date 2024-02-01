@@ -2,11 +2,12 @@
 #include "system_error.h"
 #include <math.h>
 
-#define WAVEGEN_DAC_CHANNEL DAC_CHANNEL_2
+#define WAVEGEN_OFFSET_CHANNEL      DAC_CHANNEL_1
+#define WAVEGEN_DAC_CHANNEL         DAC_CHANNEL_2
 
 DAC_HandleTypeDef hdac1;
 DMA_HandleTypeDef hdma_dac1_ch2;
-static DAC_ChannelConfTypeDef sConfig = {0};
+static DAC_ChannelConfTypeDef DAC1_sConfig = {0};
 
 /**
  * @brief DAC1 init function. Call before using the DAC1 functions.
@@ -22,18 +23,34 @@ void DAC1_Init(void)
         error_handler();
     }
 
-    /** DAC channel OUT1 config
+    /** DAC channel wavegen out
      */
-    sConfig.DAC_HighFrequency = DAC_HIGH_FREQUENCY_INTERFACE_MODE_AUTOMATIC;
-    sConfig.DAC_DMADoubleDataMode = DISABLE;
-    sConfig.DAC_SignedFormat = DISABLE;
-    sConfig.DAC_SampleAndHold = DAC_SAMPLEANDHOLD_DISABLE;
-    sConfig.DAC_UserTrimming = DAC_TRIMMING_FACTORY;
-    sConfig.DAC_Trigger = DAC_TRIGGER_T2_TRGO;
-    sConfig.DAC_Trigger2 = DAC_TRIGGER_NONE;
-    sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
-    sConfig.DAC_ConnectOnChipPeripheral = DAC_CHIPCONNECT_EXTERNAL;
-    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, WAVEGEN_DAC_CHANNEL) != HAL_OK)
+    DAC1_sConfig.DAC_HighFrequency = DAC_HIGH_FREQUENCY_INTERFACE_MODE_AUTOMATIC;
+    DAC1_sConfig.DAC_DMADoubleDataMode = DISABLE;
+    DAC1_sConfig.DAC_SignedFormat = DISABLE;
+    DAC1_sConfig.DAC_SampleAndHold = DAC_SAMPLEANDHOLD_DISABLE;
+    DAC1_sConfig.DAC_UserTrimming = DAC_TRIMMING_FACTORY;
+    DAC1_sConfig.DAC_Trigger = DAC_TRIGGER_T2_TRGO;
+    DAC1_sConfig.DAC_Trigger2 = DAC_TRIGGER_NONE;
+    DAC1_sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
+    DAC1_sConfig.DAC_ConnectOnChipPeripheral = DAC_CHIPCONNECT_EXTERNAL;
+    if (HAL_DAC_ConfigChannel(&hdac1, &DAC1_sConfig, WAVEGEN_DAC_CHANNEL) != HAL_OK)
+    {
+        error_handler();
+    }
+
+    /** DAC channel offset
+     */
+    DAC1_sConfig.DAC_HighFrequency = DAC_HIGH_FREQUENCY_INTERFACE_MODE_AUTOMATIC;
+    DAC1_sConfig.DAC_DMADoubleDataMode = DISABLE;
+    DAC1_sConfig.DAC_SignedFormat = DISABLE;
+    DAC1_sConfig.DAC_SampleAndHold = DAC_SAMPLEANDHOLD_DISABLE;
+    DAC1_sConfig.DAC_UserTrimming = DAC_TRIMMING_FACTORY;
+    DAC1_sConfig.DAC_Trigger = DAC_TRIGGER_SOFTWARE;
+    DAC1_sConfig.DAC_Trigger2 = DAC_TRIGGER_NONE;
+    DAC1_sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
+    DAC1_sConfig.DAC_ConnectOnChipPeripheral = DAC_CHIPCONNECT_EXTERNAL;
+    if (HAL_DAC_ConfigChannel(&hdac1, &DAC1_sConfig, WAVEGEN_OFFSET_CHANNEL) != HAL_OK)
     {
         error_handler();
     }
@@ -48,8 +65,8 @@ void DAC1_Init(void)
  */
 void DAC1_DMA_ch2_start(uint32_t *dac_wave_array, uint32_t points_count)
 {
-    sConfig.DAC_Trigger = DAC_TRIGGER_T2_TRGO;
-    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, WAVEGEN_DAC_CHANNEL) != HAL_OK)
+    DAC1_sConfig.DAC_Trigger = DAC_TRIGGER_T2_TRGO;
+    if (HAL_DAC_ConfigChannel(&hdac1, &DAC1_sConfig, WAVEGEN_DAC_CHANNEL) != HAL_OK)
     {
         error_handler();
     }
@@ -80,14 +97,20 @@ void DAC1_DMA_ch2_stop(void)
  */
 void DAC1_ch2_set(uint16_t val)
 {
-    sConfig.DAC_Trigger = DAC_TRIGGER_SOFTWARE;
-    if (HAL_DAC_ConfigChannel(&hdac1, &sConfig, WAVEGEN_DAC_CHANNEL) != HAL_OK)
+    DAC1_sConfig.DAC_Trigger = DAC_TRIGGER_SOFTWARE;
+    if (HAL_DAC_ConfigChannel(&hdac1, &DAC1_sConfig, WAVEGEN_DAC_CHANNEL) != HAL_OK)
     {
         error_handler();
     }
 
     HAL_DAC_SetValue(&hdac1, WAVEGEN_DAC_CHANNEL, DAC_ALIGN_12B_R, val & 0xFFF);
     HAL_DAC_Start(&hdac1, WAVEGEN_DAC_CHANNEL);
+}
+
+void DAC1_ch1_set(uint16_t val)
+{
+    HAL_DAC_SetValue(&hdac1, WAVEGEN_OFFSET_CHANNEL, DAC_ALIGN_12B_R, val & 0xFFF);
+    HAL_DAC_Start(&hdac1, WAVEGEN_OFFSET_CHANNEL);
 }
 
 void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
@@ -100,10 +123,15 @@ void HAL_DAC_MspInit(DAC_HandleTypeDef *dacHandle)
         __HAL_RCC_DMA2_CLK_ENABLE();
         __HAL_RCC_GPIOA_CLK_ENABLE();
 
-        /**DAC1 GPIO Configuration
-         * CH2 on PA5
+        /**
+         * DAC1 GPIO Configuration
          */
         GPIO_InitStruct.Pin = GPIO_PIN_5;
+        GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
+        GPIO_InitStruct.Pull = GPIO_NOPULL;
+        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
+        GPIO_InitStruct.Pin = GPIO_PIN_4;
         GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
         GPIO_InitStruct.Pull = GPIO_NOPULL;
         HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
@@ -136,10 +164,8 @@ void HAL_DAC_MspDeInit(DAC_HandleTypeDef *dacHandle)
         /* Peripheral clock disable */
         __HAL_RCC_DAC1_CLK_DISABLE();
 
-        /**DAC1 GPIO Configuration
-        PA4     ------> DAC1_OUT1
-        */
         HAL_GPIO_DeInit(GPIOA, GPIO_PIN_5);
+        HAL_GPIO_DeInit(GPIOA, GPIO_PIN_4); 
 
         /* DAC1 DMA DeInit */
         HAL_DMA_DeInit(dacHandle->DMA_Handle1);
