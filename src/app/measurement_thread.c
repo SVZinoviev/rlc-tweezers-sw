@@ -55,7 +55,7 @@ static struct range_Kx ranges[] = {
 static float filt_k = 1.0;
 static uint8_t range = 3; // Initial range Ku = 1, Ki = 1
 static bool is_autorange_enabled = false;
-static uint16_t freq = 10000;
+static enum freq_n {FREQ_100Hz = 100, FREQ_1kHz = 1000, FREQ_10kHz = 10000} freq = FREQ_10kHz;
 static float phase_i = 0, phase_u = 0;
 
 // Autorange
@@ -69,6 +69,24 @@ static struct measurement_result_topic_s topic_descr;
 static struct topic_subs_s cmd_topic;
 static QueueHandle_t cmd_queue = NULL;
 
+
+static void set_frequency(enum freq_n freq)
+{
+    switch(freq) {
+        case FREQ_100Hz:
+            wave_generator_set_frequency_100Hz();
+        break;
+
+        case FREQ_1kHz:
+            wave_generator_set_frequency_1kHz();
+        break;
+
+        case FREQ_10kHz:
+            wave_generator_set_frequency_10kHz();
+        break;
+    }
+}
+
 static void parse_commands(void)
 {
     struct measurement_cmd_topic_s cmd;
@@ -76,18 +94,26 @@ static void parse_commands(void)
     if (xQueueReceive(cmd_queue, &cmd, 0) == pdPASS) {
         switch (cmd.data.cmd_code) {
             case MEAS_CMD_CODE_FREQ100:
-                freq = 100;
-                wave_generator_set_frequency_Hz(freq);
+                freq = FREQ_100Hz;
+                wave_generator_set_frequency_100Hz();
                 break;
             case MEAS_CMD_CODE_FREQ1k:
-                freq = 1000;
-                wave_generator_set_frequency_Hz(freq);
+                freq = FREQ_1kHz;
+                wave_generator_set_frequency_1kHz();
                 break;
 
             case MEAS_CMD_CODE_FREQ10k:
-                freq = 10000;
-                wave_generator_set_frequency_Hz(freq);
+                freq = FREQ_10kHz;
+                wave_generator_set_frequency_10kHz();
                 break;
+
+            case MEAS_CMD_CODE_VOLTAGE_1V:
+                wave_generator_set_amplitude(1000);
+            break;
+
+            case MEAS_CMD_CODE_VOLTAGE_100mV:
+                wave_generator_set_amplitude(100);
+            break;
 
             case MEAS_CMD_CODE_RANGE_1:
             case MEAS_CMD_CODE_RANGE_2:
@@ -212,7 +238,7 @@ static void measurement_thread_func(void* arg)
 
     raw_data.samples_count = ELEMENTS;
 
-    wave_generator_set_frequency_Hz(freq);
+    set_frequency(freq);
 
     while (1) {
         parse_commands();
