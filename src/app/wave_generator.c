@@ -12,7 +12,8 @@
 #define SIN_LUT_SIZE                WAVEGEN_POINT_PER_PERIOD
 
 #define DAC_1V_AMPLITUDE ((DAC_MAX * WAVEGEN_MAX_AMPLITUDE_mV / 2) / (WAVEGEN_REF_mV / 2))
-#define DAC_AMPLITUDE_TO_CODE(x) ((DAC_MAX * x / 2) / (WAVEGEN_REF_mV / 2))
+#define DAC_AMPLITUDE_TO_CODE(x) ((DAC_MAX * (x) / 2) / (WAVEGEN_REF_mV / 2))
+#define DAC_OFFSET_mV_TO_CODE(x) ((x) * DAC_MAX / WAVEGEN_REF_mV)
 
 #define SINE_QUARTER_SIZE (WAVEGEN_POINT_PER_PERIOD / 4)
 static const float sine_quarter[SINE_QUARTER_SIZE + 1] =
@@ -112,6 +113,15 @@ void wave_generator_set_frequency_Hz(uint16_t freq_Hz)
         case 10000:
             wave_generator_set_frequency_10kHz();
             break;
+    }
+}
+
+void wave_generator_set_offset(bool is_enabled)
+{
+    if(is_enabled) {
+        DAC1_ch1_set(DAC_OFFSET_mV_TO_CODE(WAVEGEN_OFFSET_ENABLED_mV));
+    } else {
+        DAC1_ch1_set(DAC_OFFSET_mV_TO_CODE(WAVEGEN_OFFSET_DISABLED_mV));
     }
 }
 
