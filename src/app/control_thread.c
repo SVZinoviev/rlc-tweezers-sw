@@ -81,6 +81,10 @@ static const uint32_t meas_voltage_lut[] = {
     MEAS_CMD_CODE_VOLTAGE_1V,
     MEAS_CMD_CODE_VOLTAGE_100mV
 };
+static const uint32_t meas_offset_lut[] = {
+    MEAS_CMD_CODE_OFFSET_OFF,
+    MEAS_CMD_CODE_OFFSET_ON
+};
 static const uint32_t meas_freq_lut[] = {
     MEAS_CMD_CODE_FREQ100,
     MEAS_CMD_CODE_FREQ1k,
@@ -102,6 +106,7 @@ static struct control_block_menu_item_s {
     {0, LUT32_MAX_INDEX(meas_range_lut),           DISP_CMD_CODE_SELECT_RANGE,   meas_range_lut,           meas_cmd_sender},
     {0, LUT32_MAX_INDEX(disp_series_parallel_lut), DISP_CMD_CODE_SELECT_SCHEME,  disp_series_parallel_lut, disp_cmd_sender},
     {0, LUT32_MAX_INDEX(meas_voltage_lut),         DISP_CMD_CODE_SELECT_VOLTAGE, meas_voltage_lut,         meas_cmd_sender},
+    {0, LUT32_MAX_INDEX(meas_offset_lut),          DISP_CMD_CODE_SELECT_OFFSET,  meas_offset_lut,          meas_cmd_sender},
     {0, LUT32_MAX_INDEX(meas_freq_lut),            DISP_CMD_CODE_SELECT_FREQ,    meas_freq_lut,            meas_cmd_sender}
 };
 #define CONTROL_BLOCK_MENU_ITEMS_NUM sizeof(control_block_menu_items)/sizeof(struct control_block_menu_item_s)
