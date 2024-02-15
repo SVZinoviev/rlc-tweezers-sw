@@ -254,6 +254,13 @@ void update_value_display(struct value_display_s *disp)
 */
 #define CONTROL_GLYPHS_COUNT 6
 
+#define CTL_AUX_MODE_IDX 0
+#define CTL_RANGE_IDX    1
+#define CTL_SCHEME_IDX   2
+#define CTL_VOLT_IDX     3
+#define CTL_OFFS_IDX     4
+#define CTL_FREQ_IDX     5
+
 #define CONTROL_POS_X 96
 #define CONTROL_POS_Y 2
 
@@ -274,13 +281,6 @@ void update_value_display(struct value_display_s *disp)
 
 #define CTL_FREQ_POS_X   0
 #define CTL_FREQ_POS_Y   0
-
-#define CTL_AUX_MODE 0
-#define CTL_RANGE    1
-#define CTL_SCHEME   2
-#define CTL_VOLT     3
-#define CTL_OFFS     4
-#define CTL_FREQ     5
 
 // Control display:
 // 0 - D/Q/R annunciator
@@ -355,10 +355,10 @@ void update_control_block(void)
         offs_code = CONTROL_SIN_OFFS;
     }
 
-    control_display.glyphs[CTL_AUX_MODE].glyph_bmp = &control_block_font[aux_code];
-    control_display.glyphs[CTL_SCHEME].glyph_bmp = &control_block_font[scheme_code];
-    control_display.glyphs[CTL_VOLT].glyph_bmp = &control_block_font[volt_code];
-    control_display.glyphs[CTL_OFFS].glyph_bmp = &control_block_font[offs_code];
+    control_display.glyphs[CTL_AUX_MODE_IDX].glyph_bmp = &control_block_font[aux_code];
+    control_display.glyphs[CTL_SCHEME_IDX].glyph_bmp = &control_block_font[scheme_code];
+    control_display.glyphs[CTL_VOLT_IDX].glyph_bmp = &control_block_font[volt_code];
+    control_display.glyphs[CTL_OFFS_IDX].glyph_bmp = &control_block_font[offs_code];
 
     // Frequency code
     switch(freq_mode) {
@@ -375,13 +375,13 @@ void update_control_block(void)
         break;
     }
 
-    control_display.glyphs[CTL_FREQ].glyph_bmp = &control_block_font[freq_code];
+    control_display.glyphs[CTL_FREQ_IDX].glyph_bmp = &control_block_font[freq_code];
 
     // Ranges
     if(range_mode == MEAS_CMD_CODE_RANGE_AUTO) {
-        control_display.glyphs[CTL_RANGE].glyph_bmp = &control_block_font[CONTROL_A];
+        control_display.glyphs[CTL_RANGE_IDX].glyph_bmp = &control_block_font[CONTROL_A];
     } else {
-        control_display.glyphs[CTL_RANGE].glyph_bmp = \
+        control_display.glyphs[CTL_RANGE_IDX].glyph_bmp = \
         &control_block_font[range_mode >> MEAS_CMD_RANGE_BIT_POS];
     }
 
