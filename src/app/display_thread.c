@@ -77,8 +77,8 @@ struct value_display_s {
     uint8_t pos_y;
     uint8_t dot_pos;
 
-    uint8_t range_offset_y;
-    uint8_t range_offset_x;
+    uint8_t range_letter_offset_y;
+    uint8_t range_letter_offset_x;
     uint8_t range_letter;
     uint8_t units_letter;
 
@@ -90,8 +90,8 @@ struct value_display_s {
 static struct value_display_s main_value_display = {
     .pos_x = 0,
     .pos_y = 32,
-    .range_offset_x = 0,
-    .range_offset_y = 10,
+    .range_letter_offset_x = 0,
+    .range_letter_offset_y = 10,
     .font = main_disp_font
 };
 
@@ -99,8 +99,8 @@ static struct value_display_s main_value_display = {
 static struct value_display_s aux_value_display = {
     .pos_x = 4,
     .pos_y = 0,
-    .range_offset_x = 3,
-    .range_offset_y = 0,
+    .range_letter_offset_x = 3,
+    .range_letter_offset_y = 0,
     .font = aux_disp_font
 };
 
@@ -233,7 +233,9 @@ void update_value_display(struct value_display_s *disp)
     // Place range letter
     if(disp->range_letter != LETTER_SPACE) {
         bmp = &font[disp->range_letter];
-        ch1116_put_bmp(ch1116, bmp, disp->pos_x + x_offset + disp->range_offset_x, disp->pos_y + disp->range_offset_y);
+        ch1116_put_bmp(ch1116, bmp,
+                       disp->pos_x + x_offset + disp->range_letter_offset_x,
+                       disp->pos_y + disp->range_letter_offset_y);
     }
 
     x_offset += font[LETTER_MILLI].px_width;
@@ -241,7 +243,9 @@ void update_value_display(struct value_display_s *disp)
     // Place units letter
     if(disp->units_letter != LETTER_SPACE) {
         bmp = &font[disp->units_letter];
-        ch1116_put_bmp(ch1116, bmp, disp->pos_x + x_offset + disp->range_offset_x, disp->pos_y + disp->range_offset_y);
+        ch1116_put_bmp(ch1116, bmp,
+                       disp->pos_x + x_offset + disp->range_letter_offset_x,
+                       disp->pos_y + disp->range_letter_offset_y);
     }
 }
 
