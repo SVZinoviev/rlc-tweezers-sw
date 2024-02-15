@@ -270,19 +270,25 @@ static void disp_cmd_sender(uint32_t cmd_code)
 static void button_cw_callback(void)
 {
     uint8_t state = BUTTON_CW;
-    xQueueSendToBackFromISR(buttons_queue, &state, 0);
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+
+    xQueueSendToBackFromISR(buttons_queue, &state, &xHigherPriorityTaskWoken);
 }
 
 static void button_ccw_callback(void)
 {
     uint8_t state = BUTTON_CCW;
-    xQueueSendToBackFromISR(buttons_queue, &state, 0);
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+
+    xQueueSendToBackFromISR(buttons_queue, &state, &xHigherPriorityTaskWoken);
 }
 
 static void button_push_callback(void)
 {
     uint8_t state = BUTTON_PUSH;
-    xQueueSendToBackFromISR(buttons_queue, &state, 0);
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+
+    xQueueSendToBackFromISR(buttons_queue, &state, &xHigherPriorityTaskWoken);
 }
 
 static void control_thread_func(void *argument)
