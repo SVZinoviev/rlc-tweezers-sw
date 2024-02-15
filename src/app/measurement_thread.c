@@ -115,6 +115,14 @@ static void parse_commands(void)
                 wave_generator_set_amplitude(100);
             break;
 
+            case MEAS_CMD_CODE_OFFSET_OFF:
+                wave_generator_set_offset(false);
+                break;
+
+            case MEAS_CMD_CODE_OFFSET_ON:
+                wave_generator_set_offset(true);
+                break;
+
             case MEAS_CMD_CODE_RANGE_1:
             case MEAS_CMD_CODE_RANGE_2:
             case MEAS_CMD_CODE_RANGE_3:
