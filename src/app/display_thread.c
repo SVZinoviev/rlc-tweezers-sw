@@ -454,102 +454,6 @@ static void update_battery(void)
     ch1116_put_bmp(ch1116, battery_display.battery.glyph_bmp, battery_display.battery.pos_x, battery_display.battery.pos_y);
 }
 
-#define RESISTANCE_RANGE_MIN 12
-#define RESISTANCE_RANGE_MAX 18
-
-#define CAPACITANCE_RANGE_MAX 12
-#define CAPACITANCE_RANGE_MIN 0
-
-#define D_FACTOR_RANGE_MIN 12
-#define D_FACTOR_RANGE_MAX 15
-
-#define Q_FACTOR_RANGE_MIN 12
-#define Q_FACTOR_RANGE_MAX 15
-
-#define INDUCTANCE_RANGE_MAX 14
-#define INDUCTANCE_RANGE_MIN 6
-
-static void display_cr(void)
-{
-    float C, R;
-
-    if(scheme_mode == DISP_CMD_CODE_SERIES_C_MODE) {
-        C = measurement_result.data.imp_params.Cs;
-        R = measurement_result.data.imp_params.Rs;
-    } else {
-        C = measurement_result.data.imp_params.Cp;
-        R = measurement_result.data.imp_params.Rp;
-    }
-
-    value_to_display(&main_value_display, C, LETTER_F, CAPACITANCE_RANGE_MIN, CAPACITANCE_RANGE_MAX);
-    value_to_display(&aux_value_display, R, LETTER_OMEGA, RESISTANCE_RANGE_MIN, RESISTANCE_RANGE_MAX);
-}
-
-static void display_cd(void)
-{
-    float C, D;
-
-    if(scheme_mode == DISP_CMD_CODE_SERIES_C_MODE) {
-        C = measurement_result.data.imp_params.Cs;
-    } else {
-        C = measurement_result.data.imp_params.Cp;
-    }
-
-    D = measurement_result.data.imp_params.D;
-
-    value_to_display(&main_value_display, C, LETTER_F, CAPACITANCE_RANGE_MIN, CAPACITANCE_RANGE_MAX);
-    value_to_display(&aux_value_display, D, LETTER_SPACE, D_FACTOR_RANGE_MIN, D_FACTOR_RANGE_MAX);
-}
-
-static void display_lr(void)
-{
-    float L, R;
-
-    if(scheme_mode == DISP_CMD_CODE_SERIES_L_MODE) {
-        L = measurement_result.data.imp_params.Ls;
-        R = measurement_result.data.imp_params.Rs;
-    } else {
-        L = measurement_result.data.imp_params.Lp;
-        R = measurement_result.data.imp_params.Rp;
-    }
-
-    value_to_display(&main_value_display, L, LETTER_H, INDUCTANCE_RANGE_MIN, INDUCTANCE_RANGE_MAX);
-    value_to_display(&aux_value_display, R, LETTER_OMEGA, RESISTANCE_RANGE_MIN, RESISTANCE_RANGE_MAX);
-}
-
-static void display_lq(void)
-{
-    float L, Q;
-
-    if(scheme_mode == DISP_CMD_CODE_SERIES_L_MODE) {
-        L = measurement_result.data.imp_params.Ls;
-    } else {
-        L = measurement_result.data.imp_params.Lp;
-    }
-    
-    Q = measurement_result.data.imp_params.Q;
-
-    value_to_display(&main_value_display, L, LETTER_H, INDUCTANCE_RANGE_MIN, INDUCTANCE_RANGE_MAX);
-    value_to_display(&aux_value_display, Q, LETTER_SPACE, Q_FACTOR_RANGE_MIN, Q_FACTOR_RANGE_MAX);
-}
-
-static void display_rq(void)
-{
-    float R, Q;
-
-    if(scheme_mode == DISP_CMD_CODE_SERIES_L_MODE ||
-       scheme_mode == DISP_CMD_CODE_SERIES_C_MODE) {
-        R = measurement_result.data.imp_params.Rs;
-    } else {
-        R = measurement_result.data.imp_params.Rp;
-    }
-
-    Q = measurement_result.data.imp_params.Q;
-
-    value_to_display(&main_value_display, R, LETTER_OMEGA, RESISTANCE_RANGE_MIN, RESISTANCE_RANGE_MAX);
-    value_to_display(&aux_value_display, Q, LETTER_SPACE, Q_FACTOR_RANGE_MIN, Q_FACTOR_RANGE_MAX);
-}
-
 static void on_data_cb(struct topic_message_s *msg)
 {
     xQueueSendToBack(measurement_result_queue, msg->p_data, 0);
@@ -663,25 +567,91 @@ void process_pwr(void)
     }
 }
 
+
+#define RESISTANCE_RANGE_MIN 12
+#define RESISTANCE_RANGE_MAX 18
+
+#define CAPACITANCE_RANGE_MAX 12
+#define CAPACITANCE_RANGE_MIN 0
+
+#define D_FACTOR_RANGE_MIN 12
+#define D_FACTOR_RANGE_MAX 15
+
+#define Q_FACTOR_RANGE_MIN 12
+#define Q_FACTOR_RANGE_MAX 15
+
+#define INDUCTANCE_RANGE_MAX 14
+#define INDUCTANCE_RANGE_MIN 6
 static void main_display_handler(void)
 {
-    if(scheme_mode == DISP_CMD_CODE_PARALLEL_C_MODE ||
-       scheme_mode == DISP_CMD_CODE_SERIES_C_MODE)
-    {
-        if(aux_mode == DISP_CMD_CODE_AUX_DQ)
-            display_cd();
-        else
-            display_cr();
+    float main_disp_val = 0;
+    float aux_disp_val = 0;
+    float R = 0;
+    float DQ = 0;
+    uint8_t main_units_letter_idx = LETTER_SPACE;
+    uint8_t aux_units_letter_idx = LETTER_SPACE;
+    uint8_t main_range_min = CAPACITANCE_RANGE_MIN;
+    uint8_t main_range_max = CAPACITANCE_RANGE_MAX;
+    uint8_t aux_range_min;
+    uint8_t aux_range_max;
+    struct impedance_params *p = &measurement_result.data.imp_params;
+
+    switch (scheme_mode) {
+        case DISP_CMD_CODE_PARALLEL_C_MODE:
+            main_disp_val = p->Cp;
+            R = p->Rp;
+            DQ = p->D;
+
+            main_units_letter_idx = LETTER_F;
+            main_range_min = CAPACITANCE_RANGE_MIN;
+            main_range_max = CAPACITANCE_RANGE_MAX;
+        break;
+
+        case DISP_CMD_CODE_PARALLEL_L_MODE:
+            main_disp_val = p->Lp;
+            R = p->Rp;
+            DQ = p->Q;
+
+            main_units_letter_idx = LETTER_H;
+            main_range_min = INDUCTANCE_RANGE_MIN;
+            main_range_max = INDUCTANCE_RANGE_MAX;
+        break;
+
+        case DISP_CMD_CODE_SERIES_C_MODE:
+            main_disp_val = p->Cs;
+            R = p->Rs;
+            DQ = p->D;
+
+            main_units_letter_idx = LETTER_F;
+            main_range_min = CAPACITANCE_RANGE_MIN;
+            main_range_max = CAPACITANCE_RANGE_MAX;
+        break;
+
+        case DISP_CMD_CODE_SERIES_L_MODE:
+            main_disp_val = p->Ls;
+            R = p->Rs;
+            DQ = p->Q;
+
+            main_units_letter_idx = LETTER_H;
+            main_range_min = INDUCTANCE_RANGE_MIN;
+            main_range_max = INDUCTANCE_RANGE_MAX;
+        break;
     }
 
-    if(scheme_mode == DISP_CMD_CODE_PARALLEL_L_MODE ||
-       scheme_mode == DISP_CMD_CODE_SERIES_L_MODE)
-    {
-        if(aux_mode == DISP_CMD_CODE_AUX_DQ)
-            display_lq();
-        else
-            display_lr();
+    if (aux_mode == DISP_CMD_CODE_AUX_DQ) {
+        aux_units_letter_idx = LETTER_SPACE;
+        aux_range_min = D_FACTOR_RANGE_MIN;
+        aux_range_max = D_FACTOR_RANGE_MAX;
+        aux_disp_val = DQ;
+    } else {
+        aux_units_letter_idx = LETTER_OMEGA;
+        aux_range_min = RESISTANCE_RANGE_MIN;
+        aux_range_max = RESISTANCE_RANGE_MAX;
+        aux_disp_val = R;
     }
+
+    value_to_display(&main_value_display, main_disp_val, main_units_letter_idx, main_range_min, main_range_max);
+    value_to_display(&aux_value_display, aux_disp_val, aux_units_letter_idx, aux_range_min, aux_range_max);
 
     ch1116_clear_screen(ch1116, 0x00);
     update_value_display(&main_value_display);
