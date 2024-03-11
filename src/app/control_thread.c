@@ -2,6 +2,7 @@
 #include "console.h"
 #include "display_thread_topics.h"
 #include "measurement_thread_topics.h"
+#include "power_manager_thread_topics.h"
 
 #include "program-modules/fsm/fsm_base.h"
 #include "ext_interrupts.h"
@@ -29,7 +30,7 @@ static StackType_t control_task_stack[CONTROL_TASK_STACK_SIZE];
  *        false transitions on buttons
  */
 #define BUTTONS_QUEUE_SIZE      1
-#define BUTTONS_QUEUE_ITEM_SIZE 1
+#define BUTTONS_QUEUE_ITEM_SIZE sizeof(enum button_code_n)
 static QueueHandle_t buttons_queue;
 enum button_code_n {
     BUTTON_CW,
@@ -44,6 +45,12 @@ enum button_code_n {
 #define BUTTON_DEBOUNCE_TIME    5
 #define BUTTON_LONG_PRESS       200
 
+
+// Power manager topic
+static struct topic_subs_s pwr_topic;
+static void on_pwr_cb(struct  topic_message_s *msg);
+static QueueHandle_t pwr_queue = NULL;
+#define PWR_QUEUE_SIZE 4
 
 /**
  * @brief Logger wrappers
@@ -115,10 +122,11 @@ static struct control_block_menu_item_s {
 
 // Control State Machine
 enum {
-    UX_FSM_EVT_BUTTON_SHORT_PUSH,
+    UX_FSM_EVT_BUTTON_SHORT_PUSH = 1,
     UX_FSM_EVT_BUTTON_LONG_PUSH,
     UX_FSM_EVT_BUTTON_CW,
-    UX_FSM_EVT_BUTTON_CCW
+    UX_FSM_EVT_BUTTON_CCW,
+    UX_FSM_EVT_ON_CHARGE
 };
 
 // State structures forward declarations
@@ -144,7 +152,8 @@ static const struct fsm_base_transition_s ux_control_block_select_transitions[] 
     {UX_FSM_EVT_BUTTON_SHORT_PUSH,  &ux_control_block_select_state,     ux_control_block_select_on_push_transition},
     {UX_FSM_EVT_BUTTON_LONG_PUSH,   &ux_idle_state,                     ux_control_block_select_exit_func},
     {UX_FSM_EVT_BUTTON_CCW,         &ux_control_block_select_state,     ux_control_block_select_on_ccw_transition},
-    {UX_FSM_EVT_BUTTON_CW,          &ux_control_block_select_state,     ux_control_block_select_on_cw_transition}
+    {UX_FSM_EVT_BUTTON_CW,          &ux_control_block_select_state,     ux_control_block_select_on_cw_transition},
+    {UX_FSM_EVT_ON_CHARGE,             &ux_idle_state,                     ux_control_block_select_exit_func}
 };
 
 // IDLE state
@@ -291,6 +300,11 @@ static void button_push_callback(void)
     xQueueSendToBackFromISR(buttons_queue, &state, &xHigherPriorityTaskWoken);
 }
 
+static void on_pwr_cb(struct topic_message_s *msg)
+{
+    xQueueSendToBack(pwr_queue, msg->p_data, 0);
+}
+
 static void control_thread_func(void *argument)
 {
     uint8_t button_code;
@@ -309,6 +323,9 @@ static void control_thread_func(void *argument)
     ext_interrupts_enable(BUTTON_CW_EXTI_LINE);
     ext_interrupts_enable(BUTTON_CCW_EXTI_LINE);
     ext_interrupts_enable(BUTTON_PUSH_EXTI_LINE);
+    
+    topics_subscribe(PWR_MGR_TOPIC_NAME, &pwr_topic, on_pwr_cb);
+
 
     for(size_t i = 0; i < CONTROL_BLOCK_MENU_ITEMS_NUM; i++) {
         struct control_block_menu_item_s *p;
@@ -317,7 +334,7 @@ static void control_thread_func(void *argument)
     }
 
     while(1) {
-        if(xQueueReceive(buttons_queue, &button_code, portMAX_DELAY)) {
+        if(xQueueReceive(buttons_queue, &button_code, 0)) {
             // Wait BUTTON_DEBOUNCE_TIME for one more signal - it'll be bouncing.
             if(xQueueReceive(buttons_queue, &button_code, BUTTON_DEBOUNCE_TIME) == pdFAIL) {
                 if(button_code == BUTTON_CW) {
@@ -346,10 +363,25 @@ static void control_thread_func(void *argument)
                             ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_LONG_PUSH;
                     }
                 }
-
-                fsm_base_execute(&ux_fsm);
+            } else {
+                ux_fsm.pending_evt = FSM_BASE_NO_EVENT;
             }
         }
+
+        // Power message has higher priority than buttons, it can rewrite FSM EVENT.
+        struct power_manager_data_topic_s pwr;
+        if(xQueueReceive(pwr_queue, &pwr, 0)) {
+            if(pwr.data.cmd_code == PWR_MGR_TOPIC_BATTERY_CHARGING ||
+               pwr.data.cmd_code == PWR_MGR_TOPIC_BATTERY_CHARGED) {
+                ux_fsm.pending_evt = UX_FSM_EVT_ON_CHARGE;
+            }
+        }
+
+        if(ux_fsm.pending_evt != FSM_BASE_NO_EVENT) {
+            fsm_base_execute(&ux_fsm);
+        }
+
+        vTaskDelay(1);
     }
 }
 
@@ -359,6 +391,8 @@ int control_thread_create(void)
 
     control_task_handle = xTaskCreateStatic(control_thread_func, "CTL", CONTROL_TASK_STACK_SIZE, NULL, CONTROL_TASK_PRIORITY,
         control_task_stack, &control_task_h);
+
+    pwr_queue = xQueueCreate(PWR_QUEUE_SIZE, PWR_MGR_TOPIC_SIZE);
 
     if (control_task_handle == NULL) {
         ret = -1;
