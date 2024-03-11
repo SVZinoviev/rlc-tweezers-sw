@@ -592,8 +592,8 @@ static void main_display_handler(void)
     uint8_t aux_units_letter_idx = LETTER_SPACE;
     uint8_t main_range_min = CAPACITANCE_RANGE_MIN;
     uint8_t main_range_max = CAPACITANCE_RANGE_MAX;
-    uint8_t aux_range_min;
-    uint8_t aux_range_max;
+    uint8_t aux_range_min = RESISTANCE_RANGE_MIN;
+    uint8_t aux_range_max = RESISTANCE_RANGE_MAX;
     struct impedance_params *p = &measurement_result.data.imp_params;
 
     switch (scheme_mode) {
