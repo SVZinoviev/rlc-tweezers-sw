@@ -10,6 +10,7 @@
 #include "FreeRTOS.h"
 #include "task.h"
 #include "queue.h"
+#include "timers.h"
 
 /**
  * @brief COntrol task RTOS definitions
@@ -29,6 +30,9 @@ static StackType_t control_task_stack[CONTROL_TASK_STACK_SIZE];
  * @brief BUTTON_DEBOUNCE_TIME - in ticks should be set to exclude
  *        false transitions on buttons
  */
+static TimerHandle_t button_timer;
+static bool is_buttons_timeout = false;
+#define NO_ACTION_TIMEOUT_MS 10000
 #define BUTTONS_QUEUE_SIZE      1
 #define BUTTONS_QUEUE_ITEM_SIZE sizeof(enum button_code_n)
 static QueueHandle_t buttons_queue;
@@ -126,7 +130,7 @@ enum {
     UX_FSM_EVT_BUTTON_LONG_PUSH,
     UX_FSM_EVT_BUTTON_CW,
     UX_FSM_EVT_BUTTON_CCW,
-    UX_FSM_EVT_ON_CHARGE
+    UX_FSM_EVT_SELECT_EXIT,
 };
 
 // State structures forward declarations
@@ -153,7 +157,7 @@ static const struct fsm_base_transition_s ux_control_block_select_transitions[] 
     {UX_FSM_EVT_BUTTON_LONG_PUSH,   &ux_idle_state,                     ux_control_block_select_exit_func},
     {UX_FSM_EVT_BUTTON_CCW,         &ux_control_block_select_state,     ux_control_block_select_on_ccw_transition},
     {UX_FSM_EVT_BUTTON_CW,          &ux_control_block_select_state,     ux_control_block_select_on_cw_transition},
-    {UX_FSM_EVT_ON_CHARGE,             &ux_idle_state,                     ux_control_block_select_exit_func}
+    {UX_FSM_EVT_SELECT_EXIT,        &ux_idle_state,                  ux_control_block_select_exit_func}
 };
 
 // IDLE state
@@ -185,6 +189,7 @@ static void ux_idle_state_to_select_state_func()
 {
     control_block_menu_index = 0;
     uint32_t selector = control_block_menu_items[control_block_menu_index].selector_code;
+    xTimerStart(button_timer, 0);
     disp_cmd_sender(selector);
 }
 // ------ END OF IDLE STATE -------
@@ -198,6 +203,7 @@ static void ux_control_block_select_state_func()
 // Disable display selector highlighting on exit from control block
 static void ux_control_block_select_exit_func()
 {
+    xTimerStop(button_timer, 0);
     disp_cmd_sender(DISP_CMD_CODE_SELECT_NONE);
 }
 
@@ -211,6 +217,8 @@ static void ux_control_block_select_on_push_transition()
 
     uint32_t selector = control_block_menu_items[control_block_menu_index].selector_code;
     disp_cmd_sender(selector);
+
+    xTimerReset(button_timer, 0);
 }
 
 // Change selected value on CW
@@ -224,6 +232,8 @@ static void ux_control_block_select_on_cw_transition()
     }
 
     mi->cmd_sender(mi->p_lut[mi->index]);
+
+    xTimerReset(button_timer, 0);
 }
 
 // Change selected value on CCW
@@ -238,6 +248,8 @@ static void ux_control_block_select_on_ccw_transition()
     }
 
     mi->cmd_sender(mi->p_lut[mi->index]);
+
+    xTimerReset(button_timer, 0);
 }
 // ------- END OF SELECT STATE --------
 
@@ -304,6 +316,12 @@ static void on_pwr_cb(struct topic_message_s *msg)
 {
     xQueueSendToBack(pwr_queue, msg->p_data, 0);
 }
+
+static void no_action_timer_cb(TimerHandle_t timer)
+{
+    is_buttons_timeout = true;
+}
+
 
 static void control_thread_func(void *argument)
 {
@@ -373,8 +391,13 @@ static void control_thread_func(void *argument)
         if(xQueueReceive(pwr_queue, &pwr, 0)) {
             if(pwr.data.cmd_code == PWR_MGR_TOPIC_BATTERY_CHARGING ||
                pwr.data.cmd_code == PWR_MGR_TOPIC_BATTERY_CHARGED) {
-                ux_fsm.pending_evt = UX_FSM_EVT_ON_CHARGE;
+                ux_fsm.pending_evt = UX_FSM_EVT_SELECT_EXIT;
             }
+        }
+
+        if(is_buttons_timeout) {
+            is_buttons_timeout = false;
+            ux_fsm.pending_evt = UX_FSM_EVT_SELECT_EXIT;
         }
 
         if(ux_fsm.pending_evt != FSM_BASE_NO_EVENT) {
@@ -393,8 +416,11 @@ int control_thread_create(void)
         control_task_stack, &control_task_h);
 
     pwr_queue = xQueueCreate(PWR_QUEUE_SIZE, PWR_MGR_TOPIC_SIZE);
+    button_timer = xTimerCreate("BTNTIM", NO_ACTION_TIMEOUT_MS / portTICK_PERIOD_MS, pdFALSE, NULL, no_action_timer_cb);
 
-    if (control_task_handle == NULL) {
+    if (control_task_handle == NULL ||
+        pwr_queue == NULL ||
+        button_timer == NULL) {
         ret = -1;
     }
 
