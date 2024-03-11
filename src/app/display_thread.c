@@ -40,7 +40,7 @@ static struct topic_subs_s meas_cmd_topic;
 static void on_meas_cmd_cb(struct topic_message_s *msg);
 static struct measurement_cmd_topic_s meas_cmd;
 static QueueHandle_t measurement_cmd_queue = NULL;
-#define MEASUREMENT_CMD_QUEUE_SIZE 1
+#define MEASUREMENT_CMD_QUEUE_SIZE 4
 
 // Cmd topic
 static struct topic_subs_s cmd_topic;
