@@ -32,7 +32,7 @@ static StackType_t control_task_stack[CONTROL_TASK_STACK_SIZE];
  */
 static TimerHandle_t button_timer;
 static bool is_buttons_timeout = false;
-#define NO_ACTION_TIMEOUT_MS 10000
+#define NO_ACTION_TIMEOUT_TICKS   pdMS_TO_TICKS(10000)
 #define BUTTONS_QUEUE_SIZE      1
 #define BUTTONS_QUEUE_ITEM_SIZE sizeof(enum button_code_n)
 static QueueHandle_t buttons_queue;
@@ -46,8 +46,9 @@ enum button_code_n {
 #define BUTTON_CCW_EXTI_LINE    3
 #define BUTTON_PUSH_EXTI_LINE   4
 
-#define BUTTON_DEBOUNCE_TIME    5
-#define BUTTON_LONG_PRESS       200
+#define BUTTON_DEBOUNCE_TIME_TICKS         pdMS_TO_TICKS(100)
+#define BUTTON_LONG_PRESS_TICKS            pdMS_TO_TICKS(2000)
+#define LONG_PRESS_COUNT_PERIOD_TICK       1
 
 
 // Power manager topic
@@ -353,37 +354,39 @@ static void control_thread_func(void *argument)
 
     while(1) {
         if(xQueueReceive(buttons_queue, &button_code, 0)) {
-            // Wait BUTTON_DEBOUNCE_TIME for one more signal - it'll be bouncing.
-            if(xQueueReceive(buttons_queue, &button_code, BUTTON_DEBOUNCE_TIME) == pdFAIL) {
-                if(button_code == BUTTON_CW) {
-                    LOG("Button CW");
-                    ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CW;
-                }
+            vTaskDelay(BUTTON_DEBOUNCE_TIME_TICKS);
 
-                if(button_code == BUTTON_CCW) {
-                    LOG("Button CCW");
-                    ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CCW;
-                }
+            ux_fsm.pending_evt = FSM_BASE_NO_EVENT;
 
-                if(button_code == BUTTON_PUSH) {
-                    LOG("Button PUSH");
-                    {
-                        int32_t push_timer = BUTTON_LONG_PRESS;
-
-                        // Wait if there is a long press
-                        while(GPIO_is_push_pressed() && --push_timer) {
-                            vTaskDelay(1);
-                        }
-
-                        if(push_timer)
-                            ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_SHORT_PUSH;
-                        else
-                            ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_LONG_PUSH;
-                    }
-                }
-            } else {
-                ux_fsm.pending_evt = FSM_BASE_NO_EVENT;
+            if(button_code == BUTTON_CW && GPIO_is_cw_pressed()) {
+                LOG("Button CW");
+                ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CW;
             }
+
+            if(button_code == BUTTON_CCW && GPIO_is_ccw_pressed()) {
+                LOG("Button CCW");
+                ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_CCW;
+            }
+
+            if(button_code == BUTTON_PUSH && GPIO_is_push_pressed()) {
+                LOG("Button PUSH");
+                {
+                    int32_t push_timer = BUTTON_LONG_PRESS_TICKS;
+
+                    // Wait if there is a long press
+                    while(GPIO_is_push_pressed() && --push_timer) {
+                        vTaskDelay(LONG_PRESS_COUNT_PERIOD_TICK);
+                    }
+
+                    if(push_timer)
+                        ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_SHORT_PUSH;
+                    else
+                        ux_fsm.pending_evt = UX_FSM_EVT_BUTTON_LONG_PUSH;
+                }
+            }
+
+            // Clean queue from possible after bouncing events
+            while (xQueueReceive(buttons_queue, &button_code, BUTTON_DEBOUNCE_TIME_TICKS) == pdTRUE);
         }
 
         // Power message has higher priority than buttons, it can rewrite FSM EVENT.
@@ -416,7 +419,7 @@ int control_thread_create(void)
         control_task_stack, &control_task_h);
 
     pwr_queue = xQueueCreate(PWR_QUEUE_SIZE, PWR_MGR_TOPIC_SIZE);
-    button_timer = xTimerCreate("BTNTIM", NO_ACTION_TIMEOUT_MS / portTICK_PERIOD_MS, pdFALSE, NULL, no_action_timer_cb);
+    button_timer = xTimerCreate("BTNTIM", NO_ACTION_TIMEOUT_TICKS, pdFALSE, NULL, no_action_timer_cb);
 
     if (control_task_handle == NULL ||
         pwr_queue == NULL ||
