@@ -28,7 +28,7 @@ void SPI2_init(void)
   hspi2.Init.CLKPolarity = SPI_POLARITY_LOW;
   hspi2.Init.CLKPhase = SPI_PHASE_2EDGE;
   hspi2.Init.NSS = SPI_NSS_SOFT;
-  hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_8;
+  hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_4;
   hspi2.Init.FirstBit = SPI_FIRSTBIT_MSB;
   hspi2.Init.TIMode = SPI_TIMODE_DISABLE;
   hspi2.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
@@ -78,16 +78,92 @@ void SPI2_DMA_IRQ_handler(void)
 
     if ((RESET != (flag_it & (DMA_FLAG_TC1 << hdma_spi2_rx.ChannelIndex))) && (RESET != (source_it & DMA_IT_TC)))
     {
-        hdma_spi2_rx.Instance->CCR &= ~(DMA_IT_TC | DMA_IT_TE);
-        hdma_spi2_rx.DmaBaseAddress->IFCR = DMA_FLAG_TC1 << hdma_spi2_rx.ChannelIndex;
+        hdma_spi2_rx.Instance->CCR &= ~DMA_CCR_EN;
+        hdma_spi2_tx.Instance->CCR &= ~DMA_CCR_EN;
+
+        hdma_spi2_rx.DmaBaseAddress->IFCR = (DMA_FLAG_TC1 | DMA_FLAG_GL1) << hdma_spi2_rx.ChannelIndex;
+        hdma_spi2_tx.DmaBaseAddress->IFCR = (DMA_FLAG_TC1 | DMA_FLAG_GL1) << hdma_spi2_tx.ChannelIndex;
+
         CLEAR_BIT(hspi2.Instance->CR2, SPI_CR2_RXDMAEN);
+        CLEAR_BIT(hspi2.Instance->CR2, SPI_CR2_TXDMAEN);
         __HAL_SPI_DISABLE(&hspi2);
     }
 
     spi2_cs_control(1);
 }
 
-static uint8_t dummy_tx = 0;
+/**
+ * @brief This function prepares both DMA and SPI2 module to transfer data
+ *        This function should be used with the SPI2_rx_start() function.
+ *        No SPI2_xx functions are allowed in between these two.
+ * @param rx_buffer is a byte buffer to write information to
+ * @param len is a buffer length in bytes
+ * @param cs_control is a function pointer that allows to control CS line of the SPI device
+ * 
+ */
+static uint8_t dummy_tx;
+static uint32_t spi2_rx_len;
+void SPI2_DMA_rx_config(uint8_t *rx_buffer, uint32_t len, void (*cs_control)(bool is_high))
+{
+    if(cs_control == NULL) {
+        return;
+    }
+
+    spi2_cs_control = cs_control;
+    spi2_rx_len = len;
+        
+    hspi2.Instance->CR1 &= ~SPI_CR1_SPE;
+
+    if(len & 0x01){
+        SET_BIT(hspi2.Instance->CR2, SPI_CR2_LDMARX);
+        SET_BIT(hspi2.Instance->CR2, SPI_CR2_LDMATX);
+    } else {
+        CLEAR_BIT(hspi2.Instance->CR2, SPI_CR2_LDMARX);
+        CLEAR_BIT(hspi2.Instance->CR2, SPI_CR2_LDMATX);
+    }
+
+    SET_BIT(hspi2.Instance->CR2, SPI_RXFIFO_THRESHOLD_QF);
+
+    hdma_spi2_rx.Instance->CCR &= ~DMA_CCR_EN;
+    hdma_spi2_tx.Instance->CCR &= ~DMA_CCR_EN;
+
+    hdma_spi2_rx.DmaBaseAddress->IFCR = (DMA_FLAG_GL1 << hdma_spi2_rx.ChannelIndex);
+    
+    hdma_spi2_rx.Instance->CPAR = (uint32_t)&hspi2.Instance->DR;
+    hdma_spi2_rx.Instance->CMAR = (uint32_t)rx_buffer;
+    hdma_spi2_rx.Instance->CCR |= DMA_IT_TC;
+    
+
+    hdma_spi2_tx.DmaBaseAddress->IFCR = (DMA_FLAG_GL1 << hdma_spi2_tx.ChannelIndex);
+    hdma_spi2_tx.Instance->CNDTR = len;
+    hdma_spi2_tx.Instance->CCR &= ~DMA_CCR_MINC;
+    hdma_spi2_tx.Instance->CPAR = (uint32_t)&hspi2.Instance->DR;
+    hdma_spi2_tx.Instance->CMAR = (uint32_t)&dummy_tx;
+}
+
+/**
+ * @brief Starts SPI2 DMA based transaction.
+ *        It can be call as much as needed to trigger the same transaction as set up in SPI2_DMA_rx_config()
+ *        Be sure that no SPI2_xx functions are called in between.
+ * 
+ * @param len - length of data to be read from the device. Be sure that it's the same length that you set in SPI2_DMA_rx_config
+ */
+void SPI2_DMA_rx_start(void)
+{
+    // Set ~CS
+    spi2_cs_control(0);
+
+    hdma_spi2_rx.Instance->CNDTR = spi2_rx_len;
+    hdma_spi2_tx.Instance->CNDTR = spi2_rx_len;
+
+    SET_BIT(hdma_spi2_rx.Instance->CCR, DMA_CCR_EN);
+    SET_BIT(hdma_spi2_tx.Instance->CCR, DMA_CCR_EN);
+
+    __HAL_SPI_ENABLE(&hspi2);
+    SET_BIT(hspi2.Instance->CR2, SPI_CR2_RXDMAEN);
+    SET_BIT(hspi2.Instance->CR2, SPI_CR2_TXDMAEN);
+}
+
 /**
  * @brief This function performs DMA based SPI communications. Only receive bytes. All tx bytes are 0.
  * @brief It's calling overhead lower than in the HAL libraries due to less check procedures.
@@ -122,19 +198,24 @@ void SPI2_fast_rx_request(uint8_t *rx_buffer, uint32_t len, void (*cs_control)(b
     hdma_spi2_tx.Instance->CCR &= ~DMA_CCR_EN;
 
     hdma_spi2_rx.DmaBaseAddress->IFCR = (DMA_FLAG_GL1 << hdma_spi2_rx.ChannelIndex);
-    hdma_spi2_rx.Instance->CNDTR = len;
+    
     hdma_spi2_rx.Instance->CPAR = (uint32_t)&hspi2.Instance->DR;
     hdma_spi2_rx.Instance->CMAR = (uint32_t)rx_buffer;
     hdma_spi2_rx.Instance->CCR |= DMA_IT_TC;
-    hdma_spi2_rx.Instance->CCR |= DMA_CCR_EN;
+    
 
     hdma_spi2_tx.DmaBaseAddress->IFCR = (DMA_FLAG_GL1 << hdma_spi2_tx.ChannelIndex);
     hdma_spi2_tx.Instance->CNDTR = len;
     hdma_spi2_tx.Instance->CCR &= ~DMA_CCR_MINC;
     hdma_spi2_tx.Instance->CPAR = (uint32_t)&hspi2.Instance->DR;
     hdma_spi2_tx.Instance->CMAR = (uint32_t)&dummy_tx;
-    hdma_spi2_tx.Instance->CCR |=  DMA_CCR_EN;
 
+
+    hdma_spi2_rx.Instance->CNDTR = len;
+    hdma_spi2_tx.Instance->CNDTR = len;
+
+    hdma_spi2_rx.Instance->CCR |= DMA_CCR_EN;
+    hdma_spi2_tx.Instance->CCR |=  DMA_CCR_EN;
     __HAL_SPI_ENABLE(&hspi2);
     SET_BIT(hspi2.Instance->CR2, SPI_CR2_RXDMAEN);
     SET_BIT(hspi2.Instance->CR2, SPI_CR2_TXDMAEN);

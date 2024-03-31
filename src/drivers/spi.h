@@ -22,6 +22,10 @@ int SPI3_transmit_receive(uint8_t *p_tx_buffer, uint8_t *p_receive_buffer, size_
 
 void SPI2_DMA_IRQ_handler(void);
 void SPI2_fast_rx_request(uint8_t *rx_buffer, uint32_t len, void (*cs_control)(bool is_high));
+
+void SPI2_DMA_rx_config(uint8_t *rx_buffer, uint32_t len, void (*cs_control)(bool is_high));
+void SPI2_DMA_rx_start(void);
+
 #ifdef __cplusplus
 }
 #endif
