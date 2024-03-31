@@ -1,24 +1,46 @@
 #include "impedance_calc.h"
+#include "system_timebase_tim.h"
 #include <math.h>
 #include <stdbool.h>
 
 #define PI 3.14159265358979323846F
 
+float sin_q[10];
+float cos_q[10];
+
 void impedance_calc_im_re(struct meas_data_s *raw_data, double complex *result, float phase_offset)
 {
     float ftemp;
-    float phase;
+    float volatile phase;
+    float Re = 0, Im = 0;
 
     *result = 0 + 0 * I;
 
-    for(int i = 0; i < raw_data->samples_count; i++) {
-        ftemp = (raw_data->raw_data[i]/ 4096.0F); // Result in mV
-        phase = phase_offset + 2.0F * PI * i / (float)raw_data->samples_per_repiod;
+    if(raw_data->samples_per_repiod <= 10) {
+        for(int i = 0; i < raw_data->samples_per_repiod; i++) {
+            sin_q[i] = sinf(i * (2.0F * PI) / (float)raw_data->samples_per_repiod);
+            cos_q[i] = cosf(i * (2.0F * PI) / (float)raw_data->samples_per_repiod);
+        }
 
-        *result += ftemp * sinf(phase) + I * ftemp * cosf(phase);
+        for(int i = 0; i < raw_data->samples_count; i++) {
+            Re += raw_data->raw_data[i] * sin_q[i%raw_data->samples_per_repiod];
+            Im += raw_data->raw_data[i] * cos_q[i%raw_data->samples_per_repiod];
+        }
+    } else {
+        for(int i = 0; i < raw_data->samples_count; i++) {
+            phase = i * (2.0F * PI) / (float)raw_data->samples_per_repiod;
+            Re += raw_data->raw_data[i] * sinf(i * (2.0F * PI) / (float)raw_data->samples_per_repiod);
+            Im += raw_data->raw_data[i] * cosf(i * (2.0F * PI) / (float)raw_data->samples_per_repiod);
+        }
     }
 
-    *result /= raw_data->samples_count / 2.0F;
+    Re /= 4096.0F;
+    Im /= 4096.0F;
+
+    *result = Re + I * Im;
+    *result /= raw_data->samples_count / 2.0F; 
+
+    return;
 }
 
 void impedance_calc_Z(float Rr, struct impedance_ui_comp_s *complex_iu, double complex *Z)
