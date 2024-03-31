@@ -40,19 +40,19 @@ static struct topic_subs_s meas_cmd_topic;
 static void on_meas_cmd_cb(struct topic_message_s *msg);
 static struct measurement_cmd_topic_s meas_cmd;
 static QueueHandle_t measurement_cmd_queue = NULL;
-#define MEASUREMENT_CMD_QUEUE_SIZE 4
+#define MEASUREMENT_CMD_QUEUE_SIZE 8
 
 // Cmd topic
 static struct topic_subs_s cmd_topic;
 static void on_cmd_cb(struct  topic_message_s *msg);
 static QueueHandle_t cmd_queue = NULL;
-#define CMD_QUEUE_SIZE 4
+#define CMD_QUEUE_SIZE 8
 
 // Power manager topic
 static struct topic_subs_s pwr_topic;
 static void on_pwr_cb(struct  topic_message_s *msg);
 static QueueHandle_t pwr_queue = NULL;
-#define PWR_QUEUE_SIZE 4
+#define PWR_QUEUE_SIZE 8
 
 static uint32_t scheme_mode = DISP_CMD_CODE_SERIES_C_MODE;
 static uint32_t aux_mode = DISP_CMD_CODE_AUX_DQ;
@@ -705,7 +705,7 @@ static void display_thread_func(void *argument)
             main_display_handler();
         }
 
-        vTaskDelay(25);
+        vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
 
