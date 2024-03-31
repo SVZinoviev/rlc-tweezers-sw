@@ -120,3 +120,8 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef* htim)
         HAL_IncTick();
     }
 }
+
+uint32_t system_time_base_get_tick()
+{
+    return HAL_GetTick();
+}
