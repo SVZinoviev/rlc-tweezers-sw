@@ -69,25 +69,28 @@ void wave_generator_init(void)
 void wave_generator_set_frequency_10kHz(void)
 {
     DAC1_DMA_ch2_stop();
+    TIM_sampling_stop();
+    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
     TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_1280kHz);
     GPIO_set_filter_low_freq(0);
-    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
 }
 
 void wave_generator_set_frequency_1kHz(void)
 {
     DAC1_DMA_ch2_stop();
+    TIM_sampling_stop();
+    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
     TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_128kHz);
     GPIO_set_filter_low_freq(0);
-    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
 }
 
 void wave_generator_set_frequency_100Hz(void)
 {
     DAC1_DMA_ch2_stop();
+    TIM_sampling_stop();
+    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
     TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_12800Hz);
     GPIO_set_filter_low_freq(1);
-    DAC1_DMA_ch2_start(dac_wavegen_array, WAVEGEN_POINT_PER_PERIOD);
 }
 
 void wave_generator_set_amplitude(uint16_t amplitude_mV)
