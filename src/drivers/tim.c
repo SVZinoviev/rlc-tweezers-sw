@@ -131,14 +131,20 @@ void TIM_timing_gen_set_frequency(enum timing_gen_freq freq)
     htim3.Instance->CR1 &= ~TIM_CR1_CEN;
     htim2.Instance->EGR |= TIM_EGR_UG;
     htim3.Instance->EGR |= TIM_EGR_UG;
+    htim4.Instance->CNT = 0;
 
     // Stabilizaion is 2 periods only - for low frequencies.
     htim2.Instance->ARR = period;
     htim2.Instance->CNT = 0;
-    htim3.Instance->CCR4 = 2;
+    htim3.Instance->CCR4 = 1;
 
     htim2.Instance->CR1 |= TIM_CR1_CEN;
     htim3.Instance->CR1 |= TIM_CR1_CEN;
+}
+
+void TIM_sampling_stop()
+{
+    htim2.Instance->CR1 &= ~TIM_CR1_CEN;
 }
 
 /**

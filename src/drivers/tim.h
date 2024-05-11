@@ -24,6 +24,7 @@ void TIM_timing_gen_init(void);
 void TIM_timing_gen_stop();
 void TIM_timing_gen_start();
 void TIM_timing_gen_set_frequency(enum timing_gen_freq freq);
+void TIM_sampling_stop();
 
 #ifdef __cplusplus
 }
