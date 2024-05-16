@@ -25,6 +25,8 @@ struct impedance_params {
 struct calibration_set_s {
     double complex Zshorted;
     double complex Zopened;
+    float phase_i;
+    float phase_u;
 };
 
 struct meas_data_s {
@@ -40,5 +42,7 @@ void impedance_calc_params( float freq_Hz, float Rr,
                             struct impedance_params *result);
 
 void impedance_calc_Z(float Rr, struct impedance_ui_comp_s *complex_iu, double complex *Z);
+
+double complex phase_correction(double complex vect, float phase);
 
 #endif

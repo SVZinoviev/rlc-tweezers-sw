@@ -10,7 +10,6 @@ float cos_q[10];
 
 void impedance_calc_im_re(struct meas_data_s *raw_data, double complex *result, float phase_offset)
 {
-    float ftemp;
     float volatile phase;
     float Re = 0, Im = 0;
 
@@ -28,7 +27,6 @@ void impedance_calc_im_re(struct meas_data_s *raw_data, double complex *result, 
         }
     } else {
         for(int i = 0; i < raw_data->samples_count; i++) {
-            phase = i * (2.0F * PI) / (float)raw_data->samples_per_repiod;
             Re += raw_data->raw_data[i] * sinf(i * (2.0F * PI) / (float)raw_data->samples_per_repiod);
             Im += raw_data->raw_data[i] * cosf(i * (2.0F * PI) / (float)raw_data->samples_per_repiod);
         }
@@ -46,6 +44,17 @@ void impedance_calc_im_re(struct meas_data_s *raw_data, double complex *result, 
 void impedance_calc_Z(float Rr, struct impedance_ui_comp_s *complex_iu, double complex *Z)
 {
     *Z = Rr * (complex_iu->voltage / complex_iu->current);
+}
+
+double complex phase_correction(double complex vect, float phase)
+{
+    // Rotate U, I vectors to the phase offset
+    double temp_im, temp_re;
+    
+    temp_im = sin(phase) * creal(vect) + cos(phase) * cimag(vect);
+    temp_re = cos(phase) * creal(vect) - sin(phase) * cimag(vect);
+
+    return temp_re + I * temp_im;
 }
 
 void impedance_calc_params( float freq_Hz, float Rr,

@@ -16,17 +16,34 @@
 
 // Task
 static StaticTask_t measurement_task_h;
-static StackType_t measurement_task_stack[configMINIMAL_STACK_SIZE * 4];
+static StackType_t measurement_task_stack[configMINIMAL_STACK_SIZE * 6];
 
 // Measurement calcs related
 // Samples per measurement
 #define Rr       1600
-static struct meas_data_s raw_data;
+static uint32_t samples_per_measurement;
 static struct impedance_ui_comp_s complex_ui_filtered;
-static double complex complex_measurement;
-static struct calibration_set_s calibration = {
-    .Zshorted = 0.0 + 0.0 * I,
-    .Zopened = 1000000000.0 + 0.0 * I };
+static double complex cplx_raw_i, cplx_raw_u;
+static struct calibration_set_s calibration[3] = {
+    {
+        .Zshorted = 0.0 + 0.0 * I,
+        .Zopened = 1000000000.0 + 0.0 * I,
+        .phase_i = 0,
+        .phase_u = 0
+    },
+    {
+        .Zshorted = 0.0 + 0.0 * I,
+        .Zopened = 1000000000.0 + 0.0 * I,
+        .phase_i = 0,
+        .phase_u = 0
+    },
+    {
+        .Zshorted = 0.0 + 0.0 * I,
+        .Zopened = 1000000000.0 + 0.0 * I,
+        .phase_i = 0,
+        .phase_u = 0
+    }
+};
 
 // Ranges
 struct range_Kx {
@@ -55,11 +72,12 @@ static struct range_Kx ranges[] = {
 static float filt_k = 0.5;
 static uint8_t range = 3; // Initial range Ku = 1, Ki = 1
 static bool is_autorange_enabled = false;
-static enum freq_n {FREQ_100Hz = 100, FREQ_1kHz = 1000, FREQ_10kHz = 10000} freq = FREQ_10kHz;
-static float phase_i = 0, phase_u = 0;
+//static enum freq_n {FREQ_100Hz = 100, FREQ_1kHz = 1000, FREQ_10kHz = 10000} freq = FREQ_100Hz;
+static enum freq_index {FREQ_IDX_100Hz = 0, FREQ_IDX_1kHz, FREQ_IDX_10kHz} freq_idx = FREQ_IDX_100Hz;
+static uint32_t test_freq_set[] = {100, 1000, 10000};
 
 // Autorange
-#define UI_MAX 1200000.0F
+#define UI_MAX 4000000.0F
 static int32_t u_max, i_max;
 
 // Topic data
@@ -69,43 +87,26 @@ static struct measurement_result_topic_s topic_descr;
 static struct topic_subs_s cmd_topic;
 static QueueHandle_t cmd_queue = NULL;
 
-
-static void set_frequency(enum freq_n freq)
-{
-    switch(freq) {
-        case FREQ_100Hz:
-            wave_generator_set_frequency_100Hz();
-        break;
-
-        case FREQ_1kHz:
-            wave_generator_set_frequency_1kHz();
-        break;
-
-        case FREQ_10kHz:
-            wave_generator_set_frequency_10kHz();
-        break;
-    }
-}
-
 static void parse_commands(void)
 {
     struct measurement_cmd_topic_s cmd;
+    double complex temp;
 
     if (xQueueReceive(cmd_queue, &cmd, 0) == pdPASS) {
         switch (cmd.data.cmd_code) {
             case MEAS_CMD_CODE_FREQ100:
-                freq = FREQ_100Hz;
+                freq_idx = FREQ_IDX_100Hz;
                 adc_set_sampling_rate(ADC_SAMPLING_RATE_1kHz);
                 wave_generator_set_frequency_100Hz();
                 break;
             case MEAS_CMD_CODE_FREQ1k:
-                freq = FREQ_1kHz;
+                freq_idx = FREQ_IDX_1kHz;
                 adc_set_sampling_rate(ADC_SAMPLING_RATE_10kHz);
                 wave_generator_set_frequency_1kHz();
                 break;
 
             case MEAS_CMD_CODE_FREQ10k:
-                freq = FREQ_10kHz;
+                freq_idx = FREQ_IDX_10kHz;
                 adc_set_sampling_rate(ADC_SAMPLING_RATE_100kHz);
                 wave_generator_set_frequency_10kHz();
                 break;
@@ -142,29 +143,33 @@ static void parse_commands(void)
                 break;
 
             case MEAS_CMD_CODE_CALIBRATE_VOLT_PHASE:
-                phase_u = carg(complex_measurement);
+                calibration[freq_idx].phase_u = -carg(cplx_raw_u) + carg(cplx_raw_i);
+                temp = phase_correction(cplx_raw_u, calibration[freq_idx].phase_u);
                 console_logger_message(LOG_LVL_HIGH, "MSRMT", "Volt Im: %f Re: %f Ph: %f",
-                    cimag(complex_measurement),
-                    creal(complex_measurement),
-                    phase_u);
+                    cimag(cplx_raw_u),
+                    creal(cplx_raw_u),
+                    calibration[freq_idx].phase_u);
+                console_logger_message(LOG_LVL_HIGH, "MSRMT", "Calibrated Volt Im: %f Re %f", cimag(temp), creal(temp));
                 break;
 
             case MEAS_CMD_CODE_CALIBRATE_CURRENT_PHASE:
-                phase_i = carg(complex_measurement);
+                calibration[freq_idx].phase_i = -carg(cplx_raw_i);
+                temp = phase_correction(cplx_raw_i, calibration[freq_idx].phase_i);
                 console_logger_message(LOG_LVL_HIGH, "MSRMT", "Current Im: %f Re: %f Ph: %f",
-                    cimag(complex_measurement),
-                    creal(complex_measurement),
-                    phase_i);
+                    cimag(cplx_raw_i),
+                    creal(cplx_raw_i),
+                    calibration[freq_idx].phase_i);
+                console_logger_message(LOG_LVL_HIGH, "MSRMT", "Calibrated Volt Im: %f Re %f", cimag(temp), creal(temp));
                 break;
 
             case MEAS_CMD_CODE_CALIBRATE_OPEN:
-                impedance_calc_Z(Rr, &complex_ui_filtered, &calibration.Zopened);
-                console_logger_message(LOG_LVL_HIGH, "MSRMT", "Open cal Re: %f Im: %f", creal(calibration.Zopened));
+                impedance_calc_Z(Rr, &complex_ui_filtered, &calibration[freq_idx].Zopened);
+                console_logger_message(LOG_LVL_HIGH, "MSRMT", "Open cal Re: %f Im: %f", creal(calibration[freq_idx].Zopened));
                 break;
 
             case MEAS_CMD_CODE_CALIBRATE_CLOSED:
-                impedance_calc_Z(Rr, &complex_ui_filtered, &calibration.Zshorted);
-                console_logger_message(LOG_LVL_HIGH, "MSRMT", "Short cal Re: %f Im: %f", creal(calibration.Zshorted), cimag(calibration.Zshorted));
+                impedance_calc_Z(Rr, &complex_ui_filtered, &calibration[freq_idx].Zshorted);
+                console_logger_message(LOG_LVL_HIGH, "MSRMT", "Short cal Re: %f Im: %f", creal(calibration[freq_idx].Zshorted), cimag(calibration[freq_idx].Zshorted));
                 break;
 
             case MEAS_CMD_CODE_FILTER_COEFF:
@@ -177,47 +182,36 @@ static void parse_commands(void)
     }
 }
 
-static int32_t find_max_in_raw_array(int32_t* raw_data, size_t array_size)
-{
-    int32_t max = INT32_MIN;
-
-    for (int i = 0; i < array_size; i++) {
-        if (max < raw_data[i]) {
-            max = raw_data[i];
-        }
-    }
-
-    return max;
-}
-
 static void on_cmd_data_cb(struct topic_message_s* msg)
 {
     xQueueSend(cmd_queue, msg->p_data, 0);
 }
 
-static void measure_i(void)
+// Blocks thread until samples are taken
+static void measure_i(uint32_t samples_count)
 {
     pga_set_gain(PGA_GAIN_1);
     pga_set_mux(PGA_MUX_I);
-    //vTaskDelay(ranges[range].relaxation_time_i_ms / portTICK_PERIOD_MS);
+
     vTaskDelay(10);
     pga_set_gain(ranges[range].Gi);
 
     wave_generator_start();
-    adc_data_collect(NULL, 40 * (freq / 100));
+    adc_data_collect(NULL, samples_count);
     wave_generator_stop();
 }
 
-static void measure_u(void)
+// Blocks thread until samples are taken
+static void measure_u(uint32_t samples_count)
 {
     pga_set_gain(PGA_GAIN_1);
     pga_set_mux(PGA_MUX_U);
-    //vTaskDelay(ranges[range].relaxation_time_u_ms / portTICK_PERIOD_MS);
+
     vTaskDelay(10);
     pga_set_gain(ranges[range].Gu);
 
     wave_generator_start();
-    adc_data_collect(NULL, 40 * (freq / 100));
+    adc_data_collect(NULL, samples_count);
     wave_generator_stop();
 }
 
@@ -226,16 +220,24 @@ static void filter_lp(double complex* out, double complex in, float alpha)
     *out = *out * (1.0 - alpha) + in * alpha;
 }
 
-// static void filter_hp(int32_t *p_data, float k)
-// {
-//     float lp_out = p_data[0];
-
-//     for(int i = 0; i < ELEMENTS; i++) {
-//         lp_out = lp_out * (1.0 - k) + p_data[i] * k;
-//         p_data[i] = p_data[i] - lp_out;
-//     }
-// }
 extern int32_t I_integrator, Q_integrator;
+static void measure_ui_vectors(void)
+{
+    // Measure I
+    measure_i(samples_per_measurement);
+    cplx_raw_i = (I_integrator + I * Q_integrator) / samples_per_measurement;
+    filter_lp(&cplx_raw_i, cplx_raw_i, 0.1);
+    i_max = cabs(cplx_raw_i);
+    filter_lp(&complex_ui_filtered.current, phase_correction(cplx_raw_i, calibration[freq_idx].phase_i) * ranges[range].Ki, filt_k);
+
+    // Measure U
+    measure_u(samples_per_measurement);
+    cplx_raw_u = (I_integrator + I * Q_integrator) / samples_per_measurement;
+    filter_lp(&cplx_raw_u, cplx_raw_u, 0.1);
+    u_max = cabs(cplx_raw_u);
+    filter_lp(&complex_ui_filtered.voltage, phase_correction(cplx_raw_u, calibration[freq_idx].phase_u) * ranges[range].Ku, filt_k);
+}
+
 static void measurement_thread_func(void* arg)
 {
     wave_generator_init();
@@ -251,29 +253,28 @@ static void measurement_thread_func(void* arg)
 
     topics_subscribe(MEASUREMENT_TOPIC_CMD_NAME, &cmd_topic, on_cmd_data_cb);
 
-    set_frequency(freq);
-
     while (1) {
         parse_commands();
 
-        // Measure I
-        measure_i();
-        complex_measurement = (I_integrator + I * Q_integrator) / (40 * (freq / 100));
-        i_max = cabs(complex_measurement);
-        filter_lp(&complex_ui_filtered.current, complex_measurement * ranges[range].Ki, filt_k);
+        samples_per_measurement = 80 * (test_freq_set[freq_idx] / 100);
+        
+        measure_ui_vectors();
 
-        // Measure U
-        measure_u();
-        complex_measurement = (I_integrator + I * Q_integrator) / (40 * (freq / 100));
-        u_max = cabs(complex_measurement);
-        filter_lp(&complex_ui_filtered.voltage, complex_measurement * ranges[range].Ku, filt_k);
+        console_logger_message(LOG_LVL_HIGH, "MSRMT", "Im I: %f Re I: %f Im U: %f Re U: %f, phi_I: %f, phi_U: %f, delta: %f ",
+            cimag(complex_ui_filtered.current),
+            creal(complex_ui_filtered.current),
+            cimag(complex_ui_filtered.voltage),
+            creal(complex_ui_filtered.voltage),
+            carg(complex_ui_filtered.current),
+            carg(complex_ui_filtered.voltage),
+            carg(complex_ui_filtered.current) - carg(complex_ui_filtered.voltage));
 
         // Calc
-        impedance_calc_params(freq, Rr, &complex_ui_filtered,
-            &calibration, &topic_descr.data.imp_params);
+        impedance_calc_params(test_freq_set[freq_idx], Rr, &complex_ui_filtered,
+            &calibration[freq_idx], &topic_descr.data.imp_params);
 
         // Publish calculated result
-        topic_descr.data.measurement_params.freq = freq;
+        topic_descr.data.measurement_params.freq = test_freq_set[freq_idx];
         topic_descr.data.measurement_params.range.n = range + 1;
         topic_descr.data.measurement_params.range.autorange = is_autorange_enabled;
         {
