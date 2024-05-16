@@ -138,11 +138,27 @@ int adc_data_collect(int32_t *buffer, uint32_t samples)
  */
 
 volatile int32_t I_integrator, Q_integrator;
-static const int16_t sin5_lut[] = {
-    0, 75, 122, 122, 75, 0, -75, -122, -122, -75
+static const int8_t sin5_lut[] = {
+    0,
+    45,
+    63,
+    45,
+    0,
+    -45,
+    -63,
+    -45
 };
-static const int16_t cos5_lut[] = {
-    128, 104, 40, -40, -104, -128, -104, -40, 40, 104
+
+
+static const int8_t cos5_lut[] = {
+    63,
+    45,
+    0,
+    -45,
+    -63,
+    -45,
+    0,
+    45
 };
 static uint8_t phase_cnt = 0;
 
@@ -160,11 +176,11 @@ static void adc_data_ready_handler(void)
 
         if(collect_request.is_first == false) {
             // div 128 (sine amplitude) + divide result by 2 to prevent overflow on large samples count.
-            I_integrator += (le * sin5_lut[phase_cnt]) >> 8;
-            Q_integrator += (le * cos5_lut[phase_cnt]) >> 8;
+            I_integrator += (le * (int32_t)sin5_lut[phase_cnt]) >> 6;
+            Q_integrator += (le * (int32_t)cos5_lut[phase_cnt]) >> 6;
 
             phase_cnt++;
-            phase_cnt %= 10;
+            if (phase_cnt == 8) phase_cnt = 0;
 
             if(collect_request.p_buffer != NULL) {
                 *collect_request.p_buffer = le;
