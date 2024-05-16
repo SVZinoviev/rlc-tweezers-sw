@@ -242,7 +242,6 @@ static void measurement_thread_func(void* arg)
 {
     wave_generator_init();
     wave_generator_set_frequency_1kHz();
-    wave_generator_stop();
 
     pga_init();
     pga_set_gain(PGA_GAIN_1);
