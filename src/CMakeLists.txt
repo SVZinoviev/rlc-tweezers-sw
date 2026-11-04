@@ -39,6 +39,7 @@ add_executable(${PROJECT_NAME}
     system/system_timebase_tim.c
     system/stm32g4xx_it.c
     drivers/adc.c
+    drivers/calibration_flash.c
     drivers/tim.c
     drivers/dma.c
     drivers/dac.c
@@ -48,6 +49,8 @@ add_executable(${PROJECT_NAME}
     drivers/i2c.c
     drivers/ext_interrupts.c
     mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal.c
+    mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_flash.c
+    mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_flash_ex.c
     mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_cortex.c
     mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_tim.c
     mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_tim_ex.c
