@@ -5,7 +5,7 @@
 #include "math.h"
 #include "gpio.h"
 
-#include "program-modules/math/sin-cos-lut/sin_cos_lut.h"
+#include "program-modules/kfw-math/sin-cos-lut/sin_cos_lut.h"
 
 #define DAC_MAX                     4096
 #define WAVEGEN_POINT_PER_PERIOD    128
