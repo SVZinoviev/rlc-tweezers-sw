@@ -54,7 +54,6 @@ static struct range_Kx ranges[] = {
 #define RANGE_MAX (sizeof(ranges) / sizeof(struct range_Kx))
 
 // Measurements params
-static float filt_k = 0.5;
 static uint8_t range = 3; // Initial range Ku = 1, Ki = 1
 static bool is_autorange_enabled = false;
 static uint32_t measurement_log_remaining = 0;
@@ -241,10 +240,6 @@ static void parse_commands(void)
                 }
                 break;
 
-            case MEAS_CMD_CODE_FILTER_COEFF:
-                filt_k = cmd.data.parameter / 1000.0;
-                break;
-
             case MEAS_CMD_CODE_LOG_COUNT:
                 measurement_log_remaining = cmd.data.parameter;
                 break;
@@ -308,14 +303,14 @@ static void measure_ui_vectors(void)
     adc_get_iq(&in_phase, &quadrature);
     cplx_raw_i = ((double)in_phase + I * (double)quadrature) / samples_per_measurement;
     i_max = cabs(cplx_raw_i);
-    filter_lp(&complex_ui_filtered.current, phase_correction(cplx_raw_i, calibration_data.sets[freq_idx].phase_i) * ranges[range].Ki, filt_k);
+    complex_ui_filtered.current = phase_correction(cplx_raw_i, calibration_data.sets[freq_idx].phase_i) * ranges[range].Ki;
 
     // Measure U
     measure_u(NULL, samples_per_measurement);
     adc_get_iq(&in_phase, &quadrature);
     cplx_raw_u = ((double)in_phase + I * (double)quadrature) / samples_per_measurement;
     u_max = cabs(cplx_raw_u);
-    filter_lp(&complex_ui_filtered.voltage, phase_correction(cplx_raw_u, calibration_data.sets[freq_idx].phase_u) * ranges[range].Ku, filt_k);
+    complex_ui_filtered.voltage = phase_correction(cplx_raw_u, calibration_data.sets[freq_idx].phase_u) * ranges[range].Ku;
 }
 
 static void publish_measurement(void)
