@@ -1,26 +1,23 @@
 #include "display_thread.h"
-#include "display_fonts.h"
-#include "display_thread_topics.h"
-#include "power_manager_thread_topics.h"
 
+#include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #include "FreeRTOS.h"
-#include "task.h"
-
-#include "program-modules/ipc/topics.h"
-
+#include "display_fonts.h"
+#include "display_thread_topics.h"
 #include "i2c.h"
 #include "ic-drivers/ch1116/ch1116.h"
-
-#include <string.h>
-#include <math.h>
+#include "power_manager_thread_topics.h"
+#include "program-modules/ipc/topics.h"
+#include "task.h"
 
 // Thread
-static void display_thread_func(void *argument);
+static void display_thread_func(void* argument);
 static TaskHandle_t display_task_handle = NULL;
 static StaticTask_t display_task_h;
-static StackType_t display_task_stack[ configMINIMAL_STACK_SIZE * 4 ];
+static StackType_t display_task_stack[configMINIMAL_STACK_SIZE * 4];
 ///
 
 // OLED driver
@@ -30,27 +27,27 @@ static struct ch1116_interface_s ch1116_if;
 
 // Data topic
 static struct topic_subs_s data_topic;
-static void on_data_cb(struct topic_message_s *msg);
+static void on_data_cb(struct topic_message_s* msg);
 static struct measurement_result_topic_s measurement_result;
 static QueueHandle_t measurement_result_queue = NULL;
 #define MEASUREMENT_RESULT_QUEUE_SIZE 1
 
 // Meas CMD topic
 static struct topic_subs_s meas_cmd_topic;
-static void on_meas_cmd_cb(struct topic_message_s *msg);
+static void on_meas_cmd_cb(struct topic_message_s* msg);
 static struct measurement_cmd_topic_s meas_cmd;
 static QueueHandle_t measurement_cmd_queue = NULL;
 #define MEASUREMENT_CMD_QUEUE_SIZE 8
 
 // Cmd topic
 static struct topic_subs_s cmd_topic;
-static void on_cmd_cb(struct  topic_message_s *msg);
+static void on_cmd_cb(struct topic_message_s* msg);
 static QueueHandle_t cmd_queue = NULL;
 #define CMD_QUEUE_SIZE 8
 
 // Power manager topic
 static struct topic_subs_s pwr_topic;
-static void on_pwr_cb(struct  topic_message_s *msg);
+static void on_pwr_cb(struct topic_message_s* msg);
 static QueueHandle_t pwr_queue = NULL;
 #define PWR_QUEUE_SIZE 8
 
@@ -60,6 +57,10 @@ static uint32_t freq_mode = MEAS_CMD_CODE_FREQ100;
 static uint32_t range_mode = MEAS_CMD_CODE_RANGE_AUTO;
 static uint32_t voltage_mode = MEAS_CMD_CODE_VOLTAGE_1V;
 static uint32_t offset_mode = MEAS_CMD_CODE_OFFSET_OFF;
+static bool calibration_menu_visible;
+static bool calibration_progress_visible;
+static bool calibration_waiting_for_start;
+static uint8_t calibration_menu_choice;
 
 // Formatter
 struct range_s {
@@ -478,9 +479,28 @@ static void process_cmd(void)
 {
     struct display_cmd_topic_s cmd;
 
-    if(xQueueReceive(cmd_queue, &cmd, 0) == pdPASS) {
-        switch (cmd.data.cmd_code)
-        {
+    if (xQueueReceive(cmd_queue, &cmd, 0) == pdPASS) {
+        switch (cmd.data.cmd_code) {
+            case DISP_CMD_CODE_CAL_MENU_OPEN:
+            case DISP_CMD_CODE_CAL_MENU_CLOSED:
+            case DISP_CMD_CODE_CAL_MENU_BACK:
+                calibration_menu_visible = true;
+                calibration_progress_visible = false;
+                calibration_menu_choice =
+                    cmd.data.cmd_code - DISP_CMD_CODE_CAL_MENU_OPEN;
+                break;
+
+            case DISP_CMD_CODE_CAL_PROGRESS:
+                calibration_menu_visible = true;
+                calibration_progress_visible = true;
+                calibration_waiting_for_start = true;
+                break;
+
+            case DISP_CMD_CODE_CAL_CLOSE:
+                calibration_menu_visible = false;
+                calibration_progress_visible = false;
+                break;
+
             case DISP_CMD_CODE_PARALLEL_C_MODE:
             case DISP_CMD_CODE_PARALLEL_L_MODE:
             case DISP_CMD_CODE_SERIES_C_MODE:
@@ -668,7 +688,73 @@ static void battery_charge_display_handler()
     ch1116_refresh_gram(ch1116);
 }
 
-static void display_thread_func(void *argument)
+static void calibration_display_handler(void)
+{
+    char line[32];
+
+    ch1116_clear_screen(ch1116, 0);
+
+    if (!calibration_progress_visible) {
+        ch1116_draw_string(ch1116, 20, 0, "CALIBRATION", 12, 1);
+        static const char* choices[] = {"Open circuit", "Closed circuit",
+                                        "Back"};
+        for (unsigned i = 0; i < 3; i++) {
+            snprintf(line, sizeof(line), "%c %s",
+                     i == calibration_menu_choice ? '>' : ' ', choices[i]);
+            ch1116_draw_string(ch1116, 0, 12 + 12 * i, line, 12, 1);
+        }
+        ch1116_draw_string(ch1116, 0, 52, "Push:select Hold:exit", 12, 1);
+    } else {
+        const struct calibration_status_s* status =
+            &measurement_result.data.calibration;
+        if (status->state >= CALIBRATION_CHECKING &&
+            status->state <= CALIBRATION_SAVING) {
+            calibration_waiting_for_start = false;
+        }
+        static const uint32_t frequencies[] = {100, 1000, 10000};
+        uint32_t frequency =
+            status->frequency_index < CALIBRATION_FREQUENCY_COUNT
+                ? frequencies[status->frequency_index]
+                : 0;
+        snprintf(line, sizeof(line), "%s %luHz 1.0V",
+                 calibration_menu_choice == 0 ? "OPEN" : "CLOSED",
+                 (unsigned long)frequency);
+        ch1116_draw_string(ch1116, 0, 0, line, 12, 1);
+
+        static const char* states[] = {
+            "Starting...",        "Checking connection", "Settling...",
+            "Measuring...",       "Saving to flash...",  "Saved 3 frequencies",
+            "Connection invalid", "Flash save failed",   "Cancelled"};
+        unsigned state =
+            calibration_waiting_for_start ? CALIBRATION_IDLE : status->state;
+        if (state > CALIBRATION_CANCELLED) {
+            state = CALIBRATION_IDLE;
+        }
+        ch1116_draw_string(ch1116, 0, 12, states[state], 12, 1);
+        snprintf(line, sizeof(line), "U:%.0f I:%.0f",
+                 (double)status->voltage_codes, (double)status->current_codes);
+        ch1116_draw_string(ch1116, 0, 24, line, 12, 1);
+        if (state == CALIBRATION_BAD_CONNECTION) {
+            ch1116_draw_string(ch1116, 0, 36,
+                               calibration_menu_choice == 0
+                                   ? "Need U high, I low"
+                                   : "Need I high, U low",
+                               12, 1);
+        } else {
+            snprintf(line, sizeof(line), "Readings: %lu/%u",
+                     (unsigned long)status->completed,
+                     (unsigned)CALIBRATION_MEASUREMENTS_COUNT);
+            ch1116_draw_string(ch1116, 0, 36, line, 12, 1);
+        }
+        ch1116_draw_string(ch1116, 0, 52,
+                           state >= CALIBRATION_DONE ? "Push:menu Hold:exit"
+                                                     : "Hold:cancel / exit",
+                           12, 1);
+    }
+    ch1116_refresh_gram(ch1116);
+}
+
+static void display_thread_func(void* argument)
 {
     ch1116_if.i2c_mem_write = I2C1_mem256_write;
 
@@ -737,4 +823,3 @@ int display_thread_create(void)
 exit:
     return ret;
 }
-
