@@ -680,7 +680,7 @@ static void display_thread_func(void *argument)
     topics_subscribe(DISP_CMD_TOPIC_NAME, &cmd_topic, on_cmd_cb);
     topics_subscribe(PWR_MGR_TOPIC_NAME, &pwr_topic, on_pwr_cb);
 
-    ch1116 = ch1116_create(&ch1116_if, CH1116_I2C_ADDRESS << 1);
+    ch1116 = ch1116_create(&ch1116_if, CH1116_I2C_ADDRESS);
 
     ch1116_clear_screen(ch1116, 0x00);
     ch1116_put_bmp(ch1116, &logo_sym, 0, 0);
