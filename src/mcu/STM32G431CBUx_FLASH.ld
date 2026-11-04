@@ -62,8 +62,14 @@ _Min_Stack_Size = 0x400; /* required amount of stack */
 MEMORY
 {
 RAM (xrw)      : ORIGIN = 0x20000000, LENGTH = 32K
-FLASH (rx)      : ORIGIN = 0x8000000, LENGTH = 128K
+FLASH (rx)      : ORIGIN = 0x8000000, LENGTH = 124K
+CALIBRATION (r) : ORIGIN = 0x801F000, LENGTH = 4K
 }
+
+/* Reserved independently of application/bootloader placement. No image data is emitted here. */
+__calibration_start__ = ORIGIN(CALIBRATION);
+__calibration_end__ = ORIGIN(CALIBRATION) + LENGTH(CALIBRATION);
+ASSERT(ORIGIN(FLASH) + LENGTH(FLASH) <= ORIGIN(CALIBRATION), "Firmware overlaps calibration storage")
 
 /* Define output sections */
 SECTIONS
