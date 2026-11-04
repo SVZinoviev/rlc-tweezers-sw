@@ -4,6 +4,7 @@
 #include "program-modules/ipc/topics.h"
 #include "program-modules/helpers/struct_helpers.h"
 #include "impedance_calc.h"
+#include "calibration.h"
 
 // Measurement results data topic
 #define MEASUREMENT_TOPIC_RESULT_NAME "MEAS_RES"
@@ -11,6 +12,7 @@
 struct measurement_result_topic_s {
     struct {
         struct impedance_params imp_params;
+        struct calibration_status_s calibration;
         struct {
             uint32_t freq;
             struct {
@@ -54,6 +56,7 @@ struct measurement_result_topic_s {
 #define MEAS_CMD_CODE_CALIBRATE_CLOSED        0x00002000
 #define MEAS_CMD_CODE_CALIBRATE_VOLT_PHASE    0x00003000
 #define MEAS_CMD_CODE_CALIBRATE_CURRENT_PHASE 0x00004000
+#define MEAS_CMD_CODE_CALIBRATE_CANCEL        0x00005000
 
 #define MEAS_CMD_CODE_FILTER_COEFF  0x00010000  // Parameter in 0.001 parts, 1000 = 1.0
 #define MEAS_CMD_CODE_LOG_COUNT     0x00020000  // Parameter is the number of measurements to log; 0 stops logging
