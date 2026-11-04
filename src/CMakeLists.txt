@@ -27,6 +27,8 @@ add_executable(${PROJECT_NAME}
     app/measurement_adc.c
     app/wave_generator.c
     app/impedance_calc.c
+    app/calibration.c
+    app/calibration_storage.c
     app/console.c
     app/measurement_thread.c
     app/display_fonts.c

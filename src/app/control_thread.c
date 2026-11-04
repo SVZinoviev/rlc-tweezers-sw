@@ -57,6 +57,17 @@ static void on_pwr_cb(struct  topic_message_s *msg);
 static QueueHandle_t pwr_queue = NULL;
 #define PWR_QUEUE_SIZE 4
 
+static struct topic_subs_s calibration_result_subscription;
+static QueueHandle_t calibration_result_queue;
+static struct measurement_result_topic_s latest_measurement;
+static uint8_t calibration_menu_selection;
+static bool calibration_menu_running;
+
+static void on_calibration_result(struct topic_message_s *msg)
+{
+    xQueueOverwrite(calibration_result_queue, msg->p_data);
+}
+
 /**
  * @brief Logger wrappers
  * 
@@ -137,6 +148,7 @@ enum {
 // State structures forward declarations
 static const struct fsm_base_state_s ux_idle_state;
 static const struct fsm_base_state_s ux_control_block_select_state;
+static const struct fsm_base_state_s ux_calibration_state;
 static const struct fsm_base_transition_s ux_idle_state_transitions[];
 static const struct fsm_base_transition_s ux_control_block_select_transitions[];
 
@@ -149,9 +161,16 @@ static void ux_control_block_select_on_push_transition();
 static void ux_control_block_select_on_cw_transition();
 static void ux_control_block_select_on_ccw_transition();
 
+static void calibration_menu_enter(void);
+static void calibration_menu_exit(void);
+static void calibration_menu_push(void);
+static void calibration_menu_rotate(void);
+static void calibration_menu_rotate_back(void);
+
 // Transitions
 static const struct fsm_base_transition_s ux_idle_state_transitions[] = {
-    {UX_FSM_EVT_BUTTON_SHORT_PUSH, &ux_control_block_select_state, ux_idle_state_to_select_state_func}
+    {UX_FSM_EVT_BUTTON_SHORT_PUSH, &ux_control_block_select_state, ux_idle_state_to_select_state_func},
+    {UX_FSM_EVT_BUTTON_LONG_PUSH, &ux_calibration_state, calibration_menu_enter}
 };
 static const struct fsm_base_transition_s ux_control_block_select_transitions[] = {
     {UX_FSM_EVT_BUTTON_SHORT_PUSH,  &ux_control_block_select_state,     ux_control_block_select_on_push_transition},
@@ -178,6 +197,75 @@ static const struct fsm_base_state_s ux_control_block_select_state = {
     ux_control_block_select_transitions,
     STATE_TRANSITIONS_COUNT(ux_control_block_select_transitions)
 };
+
+static const struct fsm_base_transition_s ux_calibration_transitions[] = {
+    {UX_FSM_EVT_BUTTON_SHORT_PUSH, &ux_calibration_state, calibration_menu_push},
+    {UX_FSM_EVT_BUTTON_LONG_PUSH, &ux_idle_state, NULL},
+    {UX_FSM_EVT_BUTTON_CW, &ux_calibration_state, calibration_menu_rotate},
+    {UX_FSM_EVT_BUTTON_CCW, &ux_calibration_state, calibration_menu_rotate_back},
+    {UX_FSM_EVT_SELECT_EXIT, &ux_idle_state, NULL}
+};
+
+static const struct fsm_base_state_s ux_calibration_state = {
+    NULL, NULL, calibration_menu_exit,
+    ux_calibration_transitions, STATE_TRANSITIONS_COUNT(ux_calibration_transitions)
+};
+
+static void calibration_menu_show(void)
+{
+    disp_cmd_sender(DISP_CMD_CODE_CAL_MENU_OPEN + calibration_menu_selection);
+}
+
+static void calibration_menu_enter(void)
+{
+    xTimerStop(button_timer, 0);
+    is_buttons_timeout = false;
+    calibration_menu_selection = 0;
+    calibration_menu_running = false;
+    calibration_menu_show();
+}
+
+static void calibration_menu_exit(void)
+{
+    if (calibration_menu_running) meas_cmd_sender(MEAS_CMD_CODE_CALIBRATE_CANCEL);
+    calibration_menu_running = false;
+    disp_cmd_sender(DISP_CMD_CODE_CAL_CLOSE);
+}
+
+static void calibration_menu_push(void)
+{
+    if (calibration_menu_running) {
+        enum calibration_state state = latest_measurement.data.calibration.state;
+        if (state >= CALIBRATION_DONE) {
+            calibration_menu_running = false;
+            calibration_menu_show();
+        }
+        return;
+    }
+    if (calibration_menu_selection == 2) {
+        // An exit event will be consumed by the next control loop iteration.
+        is_buttons_timeout = true;
+        return;
+    }
+    calibration_menu_running = true;
+    latest_measurement.data.calibration.state = CALIBRATION_IDLE;
+    meas_cmd_sender(calibration_menu_selection == 0 ? MEAS_CMD_CODE_CALIBRATE_OPEN : MEAS_CMD_CODE_CALIBRATE_CLOSED);
+    disp_cmd_sender(DISP_CMD_CODE_CAL_PROGRESS);
+}
+
+static void calibration_menu_rotate(void)
+{
+    if (calibration_menu_running) return;
+    calibration_menu_selection = (calibration_menu_selection + 1) % 3;
+    calibration_menu_show();
+}
+
+static void calibration_menu_rotate_back(void)
+{
+    if (calibration_menu_running) return;
+    calibration_menu_selection = (calibration_menu_selection + 2) % 3;
+    calibration_menu_show();
+}
 
 // FSM states & transitions functions
 // ------- IDLE state -----------
@@ -291,7 +379,7 @@ static void disp_cmd_sender(uint32_t cmd_code)
 
 static void button_cw_callback(void)
 {
-    uint8_t state = BUTTON_CW;
+    enum button_code_n state = BUTTON_CW;
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
 
     xQueueSendToBackFromISR(buttons_queue, &state, &xHigherPriorityTaskWoken);
@@ -299,7 +387,7 @@ static void button_cw_callback(void)
 
 static void button_ccw_callback(void)
 {
-    uint8_t state = BUTTON_CCW;
+    enum button_code_n state = BUTTON_CCW;
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
 
     xQueueSendToBackFromISR(buttons_queue, &state, &xHigherPriorityTaskWoken);
@@ -307,7 +395,7 @@ static void button_ccw_callback(void)
 
 static void button_push_callback(void)
 {
-    uint8_t state = BUTTON_PUSH;
+    enum button_code_n state = BUTTON_PUSH;
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
 
     xQueueSendToBackFromISR(buttons_queue, &state, &xHigherPriorityTaskWoken);
@@ -326,7 +414,7 @@ static void no_action_timer_cb(TimerHandle_t timer)
 
 static void control_thread_func(void *argument)
 {
-    uint8_t button_code;
+    enum button_code_n button_code;
     // FSM context structure
     struct fsm_base_s ux_fsm;
 
@@ -344,6 +432,7 @@ static void control_thread_func(void *argument)
     ext_interrupts_enable(BUTTON_PUSH_EXTI_LINE);
     
     topics_subscribe(PWR_MGR_TOPIC_NAME, &pwr_topic, on_pwr_cb);
+    topics_subscribe(MEASUREMENT_TOPIC_RESULT_NAME, &calibration_result_subscription, on_calibration_result);
 
 
     for(size_t i = 0; i < CONTROL_BLOCK_MENU_ITEMS_NUM; i++) {
@@ -353,6 +442,7 @@ static void control_thread_func(void *argument)
     }
 
     while(1) {
+        xQueueReceive(calibration_result_queue, &latest_measurement.data, 0);
         if(xQueueReceive(buttons_queue, &button_code, 0)) {
             vTaskDelay(BUTTON_DEBOUNCE_TIME_TICKS);
 
@@ -394,7 +484,7 @@ static void control_thread_func(void *argument)
         if(xQueueReceive(pwr_queue, &pwr, 0)) {
             if(pwr.data.cmd_code == PWR_MGR_TOPIC_BATTERY_CHARGING ||
                pwr.data.cmd_code == PWR_MGR_TOPIC_BATTERY_CHARGED) {
-                ux_fsm.pending_evt = UX_FSM_EVT_SELECT_EXIT;
+                if (ux_fsm.state != &ux_calibration_state) ux_fsm.pending_evt = UX_FSM_EVT_SELECT_EXIT;
             }
         }
 
@@ -419,10 +509,12 @@ int control_thread_create(void)
         control_task_stack, &control_task_h);
 
     pwr_queue = xQueueCreate(PWR_QUEUE_SIZE, PWR_MGR_TOPIC_SIZE);
+    calibration_result_queue = xQueueCreate(1, MEASUREMENT_TOPIC_RESULT_SIZE);
     button_timer = xTimerCreate("BTNTIM", NO_ACTION_TIMEOUT_TICKS, pdFALSE, NULL, no_action_timer_cb);
 
     if (control_task_handle == NULL ||
         pwr_queue == NULL ||
+        calibration_result_queue == NULL ||
         button_timer == NULL) {
         ret = -1;
     }
