@@ -48,6 +48,8 @@ static void calibrate_cb(int argc, char* argv[]);
 static void calibrate_ph_cb(int argc, char* argv[]);
 static void filter_set_cb(int argc, char* argv[]);
 static void measurement_log_cb(int argc, char* argv[]);
+static void adc_raw_cb(int argc, char* argv[]);
+static bool parse_uint32(const char *str, uint32_t *value);
 static struct console_command_s cmd_list[] = { {.name = "range", .cb = range_cb},
                                                {.name = "freq", .cb = freq_cb},
                                                {.name = "aux", .cb = aux_cb},
@@ -56,6 +58,7 @@ static struct console_command_s cmd_list[] = { {.name = "range", .cb = range_cb}
                                                {.name = "calibrate-ph", .cb = calibrate_ph_cb},
                                                {.name = "filt", .cb = filter_set_cb},
                                                {.name = "meas-log", .cb = measurement_log_cb},
+                                               {.name = "adc-raw", .cb = adc_raw_cb},
                                                {.name = NULL, .cb = NULL} };
 
 int console_init(void)
@@ -81,6 +84,22 @@ void console_logger_message(int lvl, const char* module_name, const char* fmt, .
     va_start(list, fmt);
     log_va_message(lvl, module_name, fmt, list);
     va_end(list);
+}
+
+void console_dump_adc_buffer(char channel, const int32_t *samples, uint32_t count)
+{
+    char line[64];
+    int len = snprintf(line, sizeof(line), "\r\nADC_RAW_BEGIN channel=%c count=%lu\r\nindex,raw\r\n",
+        channel, (unsigned long)count);
+    USART1_tx(line, (size_t)len);
+
+    for (uint32_t i = 0; i < count; i++) {
+        len = snprintf(line, sizeof(line), "%lu,%ld\r\n", (unsigned long)i, (long)samples[i]);
+        USART1_tx(line, (size_t)len);
+    }
+
+    static const char end[] = "ADC_RAW_END\r\n";
+    USART1_tx(end, sizeof(end) - 1);
 }
 
 int console_set_commands_list(struct console_command_s* cmd_list)
@@ -346,24 +365,12 @@ err_exit:
 
 static void measurement_log_cb(int argc, char* argv[])
 {
-    uint32_t count = 0;
+    uint32_t count;
     struct measurement_cmd_topic_s cmd = { .data.cmd_code = MEAS_CMD_CODE_LOG_COUNT };
     struct topic_message_s msg;
 
-    if (argc != 2 || argv[1][0] == '\0') {
+    if (argc != 2 || !parse_uint32(argv[1], &count)) {
         goto err_exit;
-    }
-
-    for (const char *p = argv[1]; *p != '\0'; p++) {
-        if (*p < '0' || *p > '9') {
-            goto err_exit;
-        }
-
-        uint32_t digit = *p - '0';
-        if (count > (UINT32_MAX - digit) / 10) {
-            goto err_exit;
-        }
-        count = count * 10 + digit;
     }
 
     cmd.data.parameter = count;
@@ -374,4 +381,57 @@ static void measurement_log_cb(int argc, char* argv[])
 
 err_exit:
     PUSH_STRING("Usage: meas-log <0..4294967295> (0 stops logging)\n\r");
+}
+
+static void adc_raw_cb(int argc, char* argv[])
+{
+    uint32_t count;
+    struct measurement_cmd_topic_s cmd;
+    struct topic_message_s msg;
+
+    if (argc != 3 || !parse_uint32(argv[2], &count) ||
+        count == 0 || count > MEAS_RAW_ADC_MAX_SAMPLES) {
+        goto err_exit;
+    }
+
+    if (strcmp(argv[1], "i") == 0) {
+        cmd.data.cmd_code = MEAS_CMD_CODE_ADC_RAW_I;
+    } else if (strcmp(argv[1], "u") == 0) {
+        cmd.data.cmd_code = MEAS_CMD_CODE_ADC_RAW_U;
+    } else {
+        goto err_exit;
+    }
+
+    cmd.data.parameter = count;
+    msg.p_data = &cmd.data;
+    msg.len = MEASUREMENT_TOPIC_CMD_SIZE;
+    topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
+    return;
+
+err_exit:
+    PUSH_STRING("Usage: adc-raw <i|u> <1..1024>\n\r");
+}
+
+static bool parse_uint32(const char *str, uint32_t *value)
+{
+    uint32_t count = 0;
+
+    if (str == NULL || str[0] == '\0') {
+        return false;
+    }
+
+    for (const char *p = str; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') {
+            return false;
+        }
+
+        uint32_t digit = *p - '0';
+        if (count > (UINT32_MAX - digit) / 10) {
+            return false;
+        }
+        count = count * 10 + digit;
+    }
+
+    *value = count;
+    return true;
 }

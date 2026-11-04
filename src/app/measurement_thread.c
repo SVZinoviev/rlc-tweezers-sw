@@ -88,6 +88,27 @@ static struct measurement_result_topic_s topic_descr;
 static struct topic_subs_s cmd_topic;
 static QueueHandle_t cmd_queue = NULL;
 
+// Shared by one-shot captures; kept off the measurement task's stack.
+static int32_t raw_adc_buffer[MEAS_RAW_ADC_MAX_SAMPLES];
+static int measure_i(int32_t *buffer, uint32_t samples_count);
+static int measure_u(int32_t *buffer, uint32_t samples_count);
+
+static void dump_raw_adc(bool current, uint32_t count)
+{
+    if (count == 0 || count > MEAS_RAW_ADC_MAX_SAMPLES) {
+        console_logger_message(LOG_LVL_HIGH, "ADC_RAW", "Invalid sample count");
+        return;
+    }
+
+    int ret = current ? measure_i(raw_adc_buffer, count) : measure_u(raw_adc_buffer, count);
+    if (ret != 0) {
+        console_logger_message(LOG_LVL_HIGH, "ADC_RAW", "Capture failed");
+        return;
+    }
+
+    console_dump_adc_buffer(current ? 'i' : 'u', raw_adc_buffer, count);
+}
+
 static void parse_commands(void)
 {
     struct measurement_cmd_topic_s cmd;
@@ -181,6 +202,11 @@ static void parse_commands(void)
                 measurement_log_remaining = cmd.data.parameter;
                 break;
 
+            case MEAS_CMD_CODE_ADC_RAW_I:
+            case MEAS_CMD_CODE_ADC_RAW_U:
+                dump_raw_adc(cmd.data.cmd_code == MEAS_CMD_CODE_ADC_RAW_I, cmd.data.parameter);
+                break;
+
             default:
                 break;
         }
@@ -193,7 +219,7 @@ static void on_cmd_data_cb(struct topic_message_s* msg)
 }
 
 // Blocks thread until samples are taken
-static void measure_i(uint32_t samples_count)
+static int measure_i(int32_t *buffer, uint32_t samples_count)
 {
     pga_set_gain(PGA_GAIN_1);
     pga_set_mux(PGA_MUX_I);
@@ -202,12 +228,13 @@ static void measure_i(uint32_t samples_count)
     pga_set_gain(ranges[range].Gi);
 
     wave_generator_start();
-    adc_data_collect(NULL, samples_count);
+    int ret = adc_data_collect(buffer, samples_count);
     wave_generator_stop();
+    return ret;
 }
 
 // Blocks thread until samples are taken
-static void measure_u(uint32_t samples_count)
+static int measure_u(int32_t *buffer, uint32_t samples_count)
 {
     pga_set_gain(PGA_GAIN_1);
     pga_set_mux(PGA_MUX_U);
@@ -216,8 +243,9 @@ static void measure_u(uint32_t samples_count)
     pga_set_gain(ranges[range].Gu);
 
     wave_generator_start();
-    adc_data_collect(NULL, samples_count);
+    int ret = adc_data_collect(buffer, samples_count);
     wave_generator_stop();
+    return ret;
 }
 
 static void filter_lp(double complex* out, double complex in, float alpha)
@@ -229,14 +257,14 @@ extern int32_t I_integrator, Q_integrator;
 static void measure_ui_vectors(void)
 {
     // Measure I
-    measure_i(samples_per_measurement);
+    measure_i(NULL, samples_per_measurement);
     cplx_raw_i = (I_integrator + I * Q_integrator) / samples_per_measurement;
     filter_lp(&cplx_raw_i, cplx_raw_i, 0.1);
     i_max = cabs(cplx_raw_i);
     filter_lp(&complex_ui_filtered.current, phase_correction(cplx_raw_i, calibration[freq_idx].phase_i) * ranges[range].Ki, filt_k);
 
     // Measure U
-    measure_u(samples_per_measurement);
+    measure_u(NULL, samples_per_measurement);
     cplx_raw_u = (I_integrator + I * Q_integrator) / samples_per_measurement;
     filter_lp(&cplx_raw_u, cplx_raw_u, 0.1);
     u_max = cabs(cplx_raw_u);
