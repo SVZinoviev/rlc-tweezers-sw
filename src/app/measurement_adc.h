@@ -1,7 +1,7 @@
 #pragma once
 
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #define ADC_DATA_COLLECTION_TIMEOUT_mS 1000
 #define ADC_FILTER_COEFF 0.0
@@ -19,5 +19,5 @@ enum adc_sampling_rate {
 
 int adc_init(void);
 int adc_set_sampling_rate(enum adc_sampling_rate rate);
-int adc_data_collect(int32_t *buffer, uint32_t samples);
-void adc_get_iq(int32_t *pI_integrator, int32_t *pQ_integrator);
+int adc_data_collect(int32_t* buffer, uint32_t samples);
+void adc_get_iq(int64_t* pI_integrator, int64_t* pQ_integrator);
