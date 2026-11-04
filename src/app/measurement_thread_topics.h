@@ -56,6 +56,7 @@ struct measurement_result_topic_s {
 #define MEAS_CMD_CODE_CALIBRATE_CURRENT_PHASE 0x00004000
 
 #define MEAS_CMD_CODE_FILTER_COEFF  0x00010000  // Parameter in 0.001 parts, 1000 = 1.0
+#define MEAS_CMD_CODE_LOG_COUNT     0x00020000  // Parameter is the number of measurements to log; 0 stops logging
 
 #define MEASUREMENT_TOPIC_CMD_SIZE STRUCT_MEMBER_SIZE(measurement_cmd_topic_s, data)
 struct measurement_cmd_topic_s {

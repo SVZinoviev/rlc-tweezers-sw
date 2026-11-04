@@ -47,6 +47,7 @@ static void scheme_cb(int argc, char* argv[]);
 static void calibrate_cb(int argc, char* argv[]);
 static void calibrate_ph_cb(int argc, char* argv[]);
 static void filter_set_cb(int argc, char* argv[]);
+static void measurement_log_cb(int argc, char* argv[]);
 static struct console_command_s cmd_list[] = { {.name = "range", .cb = range_cb},
                                                {.name = "freq", .cb = freq_cb},
                                                {.name = "aux", .cb = aux_cb},
@@ -54,6 +55,7 @@ static struct console_command_s cmd_list[] = { {.name = "range", .cb = range_cb}
                                                {.name = "calibrate", .cb = calibrate_cb},
                                                {.name = "calibrate-ph", .cb = calibrate_ph_cb},
                                                {.name = "filt", .cb = filter_set_cb},
+                                               {.name = "meas-log", .cb = measurement_log_cb},
                                                {.name = NULL, .cb = NULL} };
 
 int console_init(void)
@@ -340,4 +342,36 @@ static void filter_set_cb(int argc, char* argv[])
 
 err_exit:
     PUSH_STRING("Usage, filter in 0.001, 1000 = 1.0: filt <0..1000>");
+}
+
+static void measurement_log_cb(int argc, char* argv[])
+{
+    uint32_t count = 0;
+    struct measurement_cmd_topic_s cmd = { .data.cmd_code = MEAS_CMD_CODE_LOG_COUNT };
+    struct topic_message_s msg;
+
+    if (argc != 2 || argv[1][0] == '\0') {
+        goto err_exit;
+    }
+
+    for (const char *p = argv[1]; *p != '\0'; p++) {
+        if (*p < '0' || *p > '9') {
+            goto err_exit;
+        }
+
+        uint32_t digit = *p - '0';
+        if (count > (UINT32_MAX - digit) / 10) {
+            goto err_exit;
+        }
+        count = count * 10 + digit;
+    }
+
+    cmd.data.parameter = count;
+    msg.p_data = &cmd.data;
+    msg.len = MEASUREMENT_TOPIC_CMD_SIZE;
+    topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
+    return;
+
+err_exit:
+    PUSH_STRING("Usage: meas-log <0..4294967295> (0 stops logging)\n\r");
 }

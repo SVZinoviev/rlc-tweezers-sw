@@ -72,6 +72,7 @@ static struct range_Kx ranges[] = {
 static float filt_k = 0.5;
 static uint8_t range = 3; // Initial range Ku = 1, Ki = 1
 static bool is_autorange_enabled = false;
+static uint32_t measurement_log_remaining = 0;
 //static enum freq_n {FREQ_100Hz = 100, FREQ_1kHz = 1000, FREQ_10kHz = 10000} freq = FREQ_100Hz;
 static enum freq_index {FREQ_IDX_100Hz = 0, FREQ_IDX_1kHz, FREQ_IDX_10kHz} freq_idx = FREQ_IDX_100Hz;
 static uint32_t test_freq_set[] = {100, 1000, 10000};
@@ -176,6 +177,10 @@ static void parse_commands(void)
                 filt_k = cmd.data.parameter / 1000.0;
                 break;
 
+            case MEAS_CMD_CODE_LOG_COUNT:
+                measurement_log_remaining = cmd.data.parameter;
+                break;
+
             default:
                 break;
         }
@@ -259,14 +264,17 @@ static void measurement_thread_func(void* arg)
         
         measure_ui_vectors();
 
-        console_logger_message(LOG_LVL_HIGH, "MSRMT", "Im I: %f Re I: %f Im U: %f Re U: %f, phi_I: %f, phi_U: %f, delta: %f ",
-            cimag(complex_ui_filtered.current),
-            creal(complex_ui_filtered.current),
-            cimag(complex_ui_filtered.voltage),
-            creal(complex_ui_filtered.voltage),
-            carg(complex_ui_filtered.current),
-            carg(complex_ui_filtered.voltage),
-            carg(complex_ui_filtered.current) - carg(complex_ui_filtered.voltage));
+        if (measurement_log_remaining > 0) {
+            console_logger_message(LOG_LVL_HIGH, "MSRMT", "Im I: %f Re I: %f Im U: %f Re U: %f, phi_I: %f, phi_U: %f, delta: %f ",
+                cimag(complex_ui_filtered.current),
+                creal(complex_ui_filtered.current),
+                cimag(complex_ui_filtered.voltage),
+                creal(complex_ui_filtered.voltage),
+                carg(complex_ui_filtered.current),
+                carg(complex_ui_filtered.voltage),
+                carg(complex_ui_filtered.current) - carg(complex_ui_filtered.voltage));
+            measurement_log_remaining--;
+        }
 
         // Calc
         impedance_calc_params(test_freq_set[freq_idx], Rr, &complex_ui_filtered,
