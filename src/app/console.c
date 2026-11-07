@@ -3,6 +3,7 @@
 #include "program-modules/ipc/topics.h"
 #include "measurement_thread_topics.h"
 #include "display_thread_topics.h"
+#include "wave_generator.h"
 
 #include "FreeRTOS.h"
 #include "semphr.h"
@@ -49,6 +50,8 @@ static void calibrate_ph_cb(int argc, char* argv[]);
 static void filter_set_cb(int argc, char* argv[]);
 static void measurement_log_cb(int argc, char* argv[]);
 static void adc_raw_cb(int argc, char* argv[]);
+static void mux_cb(int argc, char* argv[]);
+static void amplitude_cb(int argc, char* argv[]);
 static bool parse_uint32(const char *str, uint32_t *value);
 static struct console_command_s cmd_list[] = { {.name = "range", .cb = range_cb},
                                                {.name = "freq", .cb = freq_cb},
@@ -59,6 +62,8 @@ static struct console_command_s cmd_list[] = { {.name = "range", .cb = range_cb}
                                                {.name = "filt", .cb = filter_set_cb},
                                                {.name = "meas-log", .cb = measurement_log_cb},
                                                {.name = "adc-raw", .cb = adc_raw_cb},
+                                               {.name = "mux", .cb = mux_cb},
+                                               {.name = "amplitude", .cb = amplitude_cb},
                                                {.name = NULL, .cb = NULL} };
 
 int console_init(void)
@@ -410,6 +415,51 @@ static void adc_raw_cb(int argc, char* argv[])
 
 err_exit:
     PUSH_STRING("Usage: adc-raw <i|u> <1..1024>\n\r");
+}
+
+static void mux_cb(int argc, char* argv[])
+{
+    struct measurement_cmd_topic_s cmd = {0};
+
+    if (argc != 2) {
+        goto err_exit;
+    }
+
+    if (strcmp(argv[1], "on") == 0) {
+        cmd.data.cmd_code = MEAS_CMD_CODE_MUX_ON;
+    } else if (strcmp(argv[1], "off") == 0) {
+        cmd.data.cmd_code = MEAS_CMD_CODE_MUX_OFF;
+    } else {
+        goto err_exit;
+    }
+
+    struct topic_message_s msg = {
+        .p_data = &cmd.data,
+        .len = MEASUREMENT_TOPIC_CMD_SIZE,
+    };
+    topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
+    return;
+
+err_exit:
+    PUSH_STRING("Usage: mux <on|off>\n\r");
+}
+
+static void amplitude_cb(int argc, char* argv[])
+{
+    uint32_t code;
+    if (argc != 2 || !parse_uint32(argv[1], &code) || code > WAVEGEN_MAX_AMPLITUDE_CODE) {
+        PUSH_STRING("Usage: amplitude <0..4095> (peak-to-peak DAC span)\n\r");
+        return;
+    }
+
+    struct measurement_cmd_topic_s cmd = {
+        .data = {.cmd_code = MEAS_CMD_CODE_AMPLITUDE, .parameter = code},
+    };
+    struct topic_message_s msg = {
+        .p_data = &cmd.data,
+        .len = MEASUREMENT_TOPIC_CMD_SIZE,
+    };
+    topics_publish(MEASUREMENT_TOPIC_CMD_NAME, &msg);
 }
 
 static bool parse_uint32(const char *str, uint32_t *value)
