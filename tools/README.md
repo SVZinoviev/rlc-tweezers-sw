@@ -1,3 +1,209 @@
+# Live vector analyzer
+
+Run the graphical app with the same Python dependencies as the ADC capture tool:
+
+```sh
+python3 -m pip install -r tools/requirements.txt
+python3 tools/measurement_gui.py --port /dev/ttyACM0
+```
+
+Tk is also required. On Debian/Ubuntu, install `python3-tk` if `tkinter` is
+missing. Close other serial monitors before starting.
+
+1. Select the port, baud rate, manual range (1–7), and excitation frequency
+   (100 Hz, 1 kHz, or 10 kHz). The range menu shows both PGA gains.
+2. Select **meas-log** or **Raw ADC** as the data source, the statistics window
+   (2–10,000 measurements, default 500), and reference resistor (default 1,600 Ω).
+3. Press **Start**. The app stops any old logging, waits for it to finish, sends
+   `range <n>` and `freq <Hz>`. In console-vector mode it starts
+   `meas-log 4294967295`; in raw mode it repeatedly requests `adc-raw i <count>`
+   and `adc-raw u <count>`, keeping `meas-log` disabled.
+4. Each measurement enters the rolling window and updates the values and visible
+   plots. Hidden tabs render the latest data when selected. Settings are locked
+   during acquisition; stop and restart to change them and begin fresh statistics.
+5. **Stop** sends `meas-log 0` and closes the port, retaining the captured window.
+   Closing the app also requests logging to stop. Range/frequency remain selected
+   on the device. Transport errors stop acquisition and appear in the status bar.
+
+The **Vectors** tab plots U, I, and complex Z separately on Re/Im axes, with the
+rolling cloud, mean, and latest vector from the origin. U and I use separate scales
+so a small current remains visible. The coordinates are equivalent ADC values,
+not volts or amperes. Console vectors already include firmware gain and phase
+correction; raw vectors get their gain correction in Python. Host open/short
+calibration corrects Z after forming the U/I ratio. U/I vectors and their phase
+statistics remain unchanged. U and I are acquired sequentially.
+
+## Raw ADC source
+
+Choose **Raw ADC**, set **ADC points/channel**, and press **Start**. The default
+is 512 points per channel; valid counts are 32–1,024, divisible by eight. The
+console firmware must support `adc-raw`. No firmware changes or flashing are
+performed by the app.
+
+The **Raw ADC** tab opens automatically and plots the latest I/U buffers and
+their sine-plus-DC fits. Each title reports DC level, fitted peak amplitude,
+residual RMS, R², and number of points within 0.5% of the signed ADC rails. The
+time axis starts independently for each channel, using `sample_rate = 8 × f`.
+The buffers are sequential acquisitions, not simultaneous traces.
+
+At the configured eight samples per excitation period, Python fits
+`ADC[n] = a sin(2πn/8) + b cos(2πn/8) + DC` using
+[least squares](https://numpy.org/doc/stable/reference/generated/numpy.linalg.lstsq.html).
+It constructs the firmware-convention vector `(a + jb)/2`, then divides each
+channel by its PGA gain from the selected range. The DC fit prevents constant
+offset from contaminating the fundamental vector. These vectors feed the same
+complex impedance, R/C/L/Q/D, histograms, and jitter analysis as console vectors.
+One completed I/U pair contributes one statistical observation. Raw waveform
+buffers are retained only for the latest pair, keeping rolling-history memory
+bounded independently of the ADC buffer size.
+
+Near-rail captures stay visible but produce an undefined vector for that channel
+and undefined impedance. A perfectly flat current buffer gives exactly zero
+current and undefined impedance. Small noisy currents can still give highly
+variable impedance; assess the fit quality, residual noise, and rolling spread.
+
+Relative phase relies on the same repeatable ADC acquisition origin relative to
+excitation that the firmware's eight-point demodulator assumes. Verify the
+hardware's start-gate synchronization when assessing phase accuracy. Constant
+fixture impedance errors can be calibrated; random capture-start phase cannot
+be removed by fixed compensation. Fitting each capture against an
+unrelated phase origin would invalidate the relative-phase calculation.
+
+**Export ADC CSV** saves the latest unmodified I/U points, fitted curves, sample
+offset times, frequency, range, PGA gains, reference resistance, and Z calibration
+standards. Raw points, fitted traces, and reconstructed U/I vectors stay unmodified.
+
+```sh
+python3 tools/measurement_gui.py --port /dev/ttyACM0 --source raw --samples 512
+python3 tools/measurement_gui.py --demo --source raw --samples 128 --autostart
+```
+
+## Open/short impedance calibration
+
+**Calibrate Z short** stores the complex impedance of the shorted fixture.
+**Calibrate Z open** stores its open-circuit leakage admittance and displays the
+corresponding complex `Zopen`. These replace the former U/I phase-offset controls.
+Both operate on uncorrected, gain-normalized U/I data from the selected source.
+
+1. Choose the source, frequency, and range. Use a window of at least five pairs.
+   Range 4 starts with unity gain on both channels; select a range that avoids
+   clipping on both standards.
+2. Connect the short standard, start acquisition, collect at least five pairs,
+   press **Calibrate Z short**, and stop.
+3. Connect the open standard, start with the same settings, collect at least
+   five fresh pairs, press **Calibrate Z open**, and stop. Either calibration order works.
+4. Connect the DUT and start with the same settings. Both standards are recalled
+   and used to correct every measured impedance and its R/C/L/Q/D parameters.
+
+Each button averages the last five captures (`Z_CALIBRATION_COUNT`). Short
+calibration averages `Rref × U/I`. Open calibration averages `I/(Rref × U)`;
+admittance averaging remains valid when open-circuit current is exactly zero,
+in which case `Zopen = ∞`. The strong channel must have an equivalent ADC peak
+of at least 1,000 codes and dominate the other gain-normalized channel by 20:1.
+For raw captures its R² must be at least 0.9. Clipping, invalid vectors, wrong
+connections, and excessive standard variation are rejected. Common phase drift
+that cancels in U/I does not invalidate a stable impedance standard.
+
+The correction is the standard symmetric open/short model from
+[Keysight's handbook, Appendix B](../docs/5950-3000.pdf):
+
+```
+Zm     = Rref × U/I
+Zshort = mean(Rref × Ushort/Ishort)
+Yopen  = mean(Iopen/(Rref × Uopen)) = 1/Zopen
+Z      = (Zm − Zshort)/(1 − Zm × Yopen)
+```
+
+With neither standard, `Zshort = 0` and `Yopen = 0`, so readings are uncorrected.
+A single captured standard applies short-only or open-only correction; both
+are needed for complete open/short compensation. Near a denominator of zero,
+corrected Z and derived parameters show N/A rather than plotting invalid values.
+The displayed standard values remain available on the calibration status line.
+U/I vectors, their histograms and angular jitter, and raw waveforms do not rotate
+or change when Z calibration is applied. Z plots and Z statistics use corrected Z.
+
+Standards are remembered **in app memory only**, separately by serial port (or
+demo), source, frequency, range, and reference resistor. Changing any of those
+settings selects a matching profile; restarting the app clears them. Stop/Start
+between standards and DUT prevents their statistics from mixing.
+**Reset Z calibration** clears both standards for the current captured session's
+profile and immediately restores uncorrected readings. No firmware phase commands
+or flash writes are performed. This two-standard correction assumes a symmetric
+error network; it does not independently determine arbitrary channel gain or
+phase errors, which require a known load standard.
+
+For a complete simulated workflow, enable Demo and select **Short**, **Open**,
+then **RC DUT** under **Demo fixture**, using Stop/Start between fixtures. Demo data
+includes complex short residual impedance and open leakage to exercise both buttons.
+
+## Statistical views and impedance parameters
+
+The **Distributions** tab shows Re/Im histograms for both channels with a normal
+reference curve; the curve does not assert that the measurements are normally
+distributed. Phase histograms show wrapped deviations from the circular mean,
+including a U−I overlay. The table reports component means and sample standard
+deviations, magnitude mean/spread, circular mean angle, and circular angular
+standard deviation. Angular jitter uses
+`sqrt(-2 ln |mean(exp(jφ))|)` in degrees, avoiding artificial jumps at ±180°.
+Zero-magnitude vectors have no phase; a vanishing circular resultant has no
+defined mean/jitter. The U−I statistic helps distinguish common phase drift from
+relative phase noise.
+
+The **Parameters** tab graphs the selected series/parallel R, C, L, together with
+series reactance X, Q, and D over host elapsed time. The six readouts always show
+the latest measurement. With `ω = 2πf`:
+
+| Quantity | Calculation |
+| --- | --- |
+| Measured impedance | `Zm = Rref × U/I` |
+| Corrected complex impedance | `Z = (Zm - Zshort)/(1 - Zm/Zopen) = Rs + jXs` |
+| Series resistance/reactance | `Rs = Re(Z)`, `Xs = Im(Z)` |
+| Series capacitance | `Cs = -1/(ωXs)` for `Xs < 0` |
+| Series inductance | `Ls = Xs/ω` for `Xs > 0` |
+| Parallel resistance | `Rp = 1/Re(1/Z)` |
+| Parallel capacitance | `Cp = Im(1/Z)/ω` for capacitive impedance |
+| Parallel inductance | `Lp = -1/(ω Im(1/Z))` for inductive impedance |
+| Quality/dissipation | `Q = abs(Xs)/Rs`, `D = Rs/abs(Xs)` for passive impedance |
+
+C and L are shown only for their matching reactance sign. Missing/undefined
+values show **N/A**; ideal limits show **∞**. Negative resistance is retained,
+with Q/D undefined. A zero current produces no impedance or derived parameters;
+its U/I vectors still enter channel statistics. Gaps in parameter plots preserve
+undefined measurements. Q and D use the usual nonnegative passive magnitudes,
+which differ from the firmware's signed Q/D implementation.
+
+The console stream does **not** include the device's flash calibration values.
+GUI open/short standards are acquired and applied independently of device
+calibration, so results need not equal the device display. Frequency and
+range are the settings sent by this app; changing them through the device's menu
+or another client during capture would invalidate that session's metadata.
+Firmware log timestamps are a dummy counter, so time plots use host monotonic
+arrival times. Statistics describe measurement-to-measurement variation, not
+individual raw ADC samples.
+
+## Export and verification
+
+Use **Export window CSV** to save the current bounded window, unchanged U/I
+vectors, measured and corrected Z, source, Z calibration standards, settings, and derived
+parameters. Each plot toolbar can save its figure. Try the
+app without a device using simulated noisy measurements of a 1 kΩ + 100 nF series
+RC (simulation assumes a 1,600 Ω reference):
+
+```sh
+python3 tools/measurement_gui.py --demo --autostart
+python3 tools/measurement_gui.py --port /dev/ttyACM0 --range 2 --frequency 100 --window 1000
+python3 -m unittest discover -s tools/tests -v
+```
+
+Tests cover formulas, phase wrapping, malformed/partial logs, serial sequencing
+and shutdown (including real pySerial over a pseudo-terminal), rolling windows,
+all rendered views, and a Tk demo/export smoke test. The Tk test is skipped when
+no graphical display is accessible. Simulated tests do not verify analog hardware.
+
+The GUI embeds Matplotlib using its [Tk canvas](https://matplotlib.org/stable/gallery/user_interfaces/embedding_in_tk_sgskip.html)
+and uses [pySerial's bounded reads/writes](https://pyserial.readthedocs.io/en/latest/pyserial_api.html)
+in a background thread so serial waits do not block the interface.
+
 # ADC console capture
 
 Flash firmware with the `adc-raw` command first. Install Python dependencies:
