@@ -11,7 +11,6 @@
 #define WAVEGEN_POINT_PER_PERIOD    128
 #define SIN_LUT_SIZE                WAVEGEN_POINT_PER_PERIOD
 
-#define DAC_1V_AMPLITUDE ((DAC_MAX * WAVEGEN_MAX_AMPLITUDE_mV / 2) / (WAVEGEN_REF_mV / 2))
 #define DAC_AMPLITUDE_TO_CODE(x) ((DAC_MAX * (x) / 2) / (WAVEGEN_REF_mV / 2))
 #define DAC_OFFSET_mV_TO_CODE(x) ((x) * DAC_MAX / WAVEGEN_REF_mV)
 
@@ -57,9 +56,7 @@ static uint32_t dac_wavegen_array[WAVEGEN_POINT_PER_PERIOD];
 
 void wave_generator_init(void)
 {
-    for(size_t i = 0; i < WAVEGEN_POINT_PER_PERIOD; i++) {
-        dac_wavegen_array[i] = DAC_MAX / 2 + DAC_1V_AMPLITUDE * get_sine_point_from_quarter_lut(sine_quarter, SINE_QUARTER_SIZE, i);
-    }
+    wave_generator_set_amplitude_code(WAVEGEN_AMPLITUDE_1V_CODE);
 
     TIM_timing_gen_init();
     TIM_timing_gen_set_frequency(TIMING_GEN_FREQ_1280kHz);
@@ -99,8 +96,19 @@ void wave_generator_set_amplitude(uint16_t amplitude_mV)
         return;
     }
 
-    for(size_t i = 0; i < WAVEGEN_POINT_PER_PERIOD; i++) {
-        dac_wavegen_array[i] = DAC_MAX / 2 + DAC_AMPLITUDE_TO_CODE(amplitude_mV) * get_sine_point_from_quarter_lut(sine_quarter, SINE_QUARTER_SIZE, i);
+    wave_generator_set_amplitude_code(2U * DAC_AMPLITUDE_TO_CODE(amplitude_mV));
+}
+
+void wave_generator_set_amplitude_code(uint16_t amplitude_code)
+{
+    if (amplitude_code > WAVEGEN_MAX_AMPLITUDE_CODE) {
+        return;
+    }
+
+    float peak = amplitude_code / 2.0F;
+    for (size_t i = 0; i < WAVEGEN_POINT_PER_PERIOD; i++) {
+        float sine = get_sine_point_from_quarter_lut(sine_quarter, SINE_QUARTER_SIZE, i);
+        dac_wavegen_array[i] = (uint32_t)(DAC_MAX / 2 + peak * sine);
     }
 }
 
