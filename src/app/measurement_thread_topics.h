@@ -62,6 +62,9 @@ struct measurement_result_topic_s {
 #define MEAS_CMD_CODE_LOG_COUNT     0x00020000  // Parameter is the number of measurements to log; 0 stops logging
 #define MEAS_CMD_CODE_ADC_RAW_I     0x00030000  // Parameter is the number of raw current samples
 #define MEAS_CMD_CODE_ADC_RAW_U     0x00040000  // Parameter is the number of raw voltage samples
+#define MEAS_CMD_CODE_MUX_ON        0x00050000
+#define MEAS_CMD_CODE_MUX_OFF       0x00060000
+#define MEAS_CMD_CODE_AMPLITUDE     0x00070000  // Parameter is the peak-to-peak DAC span, 0..4095
 #define MEAS_RAW_ADC_MAX_SAMPLES    1024U
 
 #define MEASUREMENT_TOPIC_CMD_SIZE STRUCT_MEMBER_SIZE(measurement_cmd_topic_s, data)

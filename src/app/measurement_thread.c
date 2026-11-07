@@ -56,17 +56,19 @@ static struct range_Kx ranges[] = {
 // Measurements params
 static uint8_t range = 3; // Initial range Ku = 1, Ki = 1
 static bool is_autorange_enabled = false;
+// Keep both inputs disconnected during every capture when inspecting PGA/ADC noise.
+static bool is_mux_enabled = true;
 static uint32_t measurement_log_remaining = 0;
 //static enum freq_n {FREQ_100Hz = 100, FREQ_1kHz = 1000, FREQ_10kHz = 10000} freq = FREQ_100Hz;
 static enum freq_index {FREQ_IDX_100Hz = 0, FREQ_IDX_1kHz, FREQ_IDX_10kHz} freq_idx = FREQ_IDX_100Hz;
 static uint32_t test_freq_set[] = {100, 1000, 10000};
-static uint16_t voltage_mv = 1000;
+static uint16_t amplitude_code = WAVEGEN_AMPLITUDE_1V_CODE;
 static bool offset_enabled;
 static struct {
     uint8_t frequency_index;
     uint8_t range;
     bool autorange;
-    uint16_t voltage_mv;
+    uint16_t amplitude_code;
     bool offset;
     bool valid;
 } settings_before_calibration;
@@ -104,15 +106,15 @@ static void start_calibration(enum calibration_mode mode)
     settings_before_calibration.frequency_index = freq_idx;
     settings_before_calibration.range = range;
     settings_before_calibration.autorange = is_autorange_enabled;
-    settings_before_calibration.voltage_mv = voltage_mv;
+    settings_before_calibration.amplitude_code = amplitude_code;
     settings_before_calibration.offset = offset_enabled;
     settings_before_calibration.valid = true;
     calibration_start(&calibration_run, mode);
     is_autorange_enabled = false;
     range = calibration_run.range;
-    voltage_mv = 1000;
+    amplitude_code = WAVEGEN_AMPLITUDE_1V_CODE;
     offset_enabled = false;
-    wave_generator_set_amplitude(voltage_mv);
+    wave_generator_set_amplitude_code(amplitude_code);
     wave_generator_set_offset(offset_enabled);
     set_measurement_frequency(0);
     console_logger_message(LOG_LVL_HIGH, "CAL", "%s calibration started", mode == CALIBRATION_OPEN ? "Open" : "Closed");
@@ -123,9 +125,9 @@ static void restore_measurement_settings(void)
     if (!settings_before_calibration.valid) return;
     range = settings_before_calibration.range;
     is_autorange_enabled = settings_before_calibration.autorange;
-    voltage_mv = settings_before_calibration.voltage_mv;
+    amplitude_code = settings_before_calibration.amplitude_code;
     offset_enabled = settings_before_calibration.offset;
-    wave_generator_set_amplitude(voltage_mv);
+    wave_generator_set_amplitude_code(amplitude_code);
     wave_generator_set_offset(offset_enabled);
     set_measurement_frequency(settings_before_calibration.frequency_index);
     settings_before_calibration.valid = false;
@@ -158,6 +160,14 @@ static void parse_commands(void)
             console_logger_message(LOG_LVL_HIGH, "CAL", "Calibration busy; command ignored");
             return;
         }
+        if (!is_mux_enabled &&
+            (cmd.data.cmd_code == MEAS_CMD_CODE_CALIBRATE_OPEN ||
+             cmd.data.cmd_code == MEAS_CMD_CODE_CALIBRATE_CLOSED ||
+             cmd.data.cmd_code == MEAS_CMD_CODE_CALIBRATE_VOLT_PHASE ||
+             cmd.data.cmd_code == MEAS_CMD_CODE_CALIBRATE_CURRENT_PHASE)) {
+            console_logger_message(LOG_LVL_HIGH, "CAL", "Enable MUX before calibration");
+            return;
+        }
         switch (cmd.data.cmd_code) {
             case MEAS_CMD_CODE_FREQ100:
                 set_measurement_frequency(FREQ_IDX_100Hz);
@@ -171,14 +181,24 @@ static void parse_commands(void)
                 break;
 
             case MEAS_CMD_CODE_VOLTAGE_1V:
-                voltage_mv = 1000;
-                wave_generator_set_amplitude(voltage_mv);
+                amplitude_code = WAVEGEN_AMPLITUDE_1V_CODE;
+                wave_generator_set_amplitude_code(amplitude_code);
             break;
 
             case MEAS_CMD_CODE_VOLTAGE_100mV:
-                voltage_mv = 100;
-                wave_generator_set_amplitude(voltage_mv);
+                amplitude_code = WAVEGEN_AMPLITUDE_100mV_CODE;
+                wave_generator_set_amplitude_code(amplitude_code);
             break;
+
+            case MEAS_CMD_CODE_AMPLITUDE:
+                if (cmd.data.parameter > WAVEGEN_MAX_AMPLITUDE_CODE) {
+                    console_logger_message(LOG_LVL_HIGH, "WGEN", "Invalid amplitude; expected 0..4095");
+                    break;
+                }
+                amplitude_code = (uint16_t)cmd.data.parameter;
+                wave_generator_set_amplitude_code(amplitude_code);
+                console_logger_message(LOG_LVL_HIGH, "WGEN", "Amplitude code: %u", (unsigned)amplitude_code);
+                break;
 
             case MEAS_CMD_CODE_OFFSET_OFF:
                 offset_enabled = false;
@@ -202,6 +222,10 @@ static void parse_commands(void)
                 break;
 
             case MEAS_CMD_CODE_RANGE_AUTO:
+                if (!is_mux_enabled) {
+                    console_logger_message(LOG_LVL_HIGH, "MUX", "Enable MUX before autorange");
+                    break;
+                }
                 is_autorange_enabled = true;
                 break;
 
@@ -249,6 +273,18 @@ static void parse_commands(void)
                 dump_raw_adc(cmd.data.cmd_code == MEAS_CMD_CODE_ADC_RAW_I, cmd.data.parameter);
                 break;
 
+            case MEAS_CMD_CODE_MUX_ON:
+                is_mux_enabled = true;
+                console_logger_message(LOG_LVL_HIGH, "MUX", "Automatic I/U switching enabled");
+                break;
+
+            case MEAS_CMD_CODE_MUX_OFF:
+                is_mux_enabled = false;
+                is_autorange_enabled = false;
+                pga_set_mux(PGA_MUX_DISABLE);
+                console_logger_message(LOG_LVL_HIGH, "MUX", "Inputs disconnected; autorange disabled");
+                break;
+
             default:
                 break;
         }
@@ -264,7 +300,7 @@ static void on_cmd_data_cb(struct topic_message_s* msg)
 static int measure_i(int32_t *buffer, uint32_t samples_count)
 {
     pga_set_gain(PGA_GAIN_1);
-    pga_set_mux(PGA_MUX_I);
+    pga_set_mux(is_mux_enabled ? PGA_MUX_I : PGA_MUX_DISABLE);
     pga_set_gain(ranges[range].Gi);
     vTaskDelay(10);
 
@@ -278,7 +314,7 @@ static int measure_i(int32_t *buffer, uint32_t samples_count)
 static int measure_u(int32_t *buffer, uint32_t samples_count)
 {
     pga_set_gain(PGA_GAIN_1);
-    pga_set_mux(PGA_MUX_U);
+    pga_set_mux(is_mux_enabled ? PGA_MUX_U : PGA_MUX_DISABLE);
     pga_set_gain(ranges[range].Gu);
     vTaskDelay(10);
 
@@ -394,7 +430,7 @@ static void measurement_thread_func(void* arg)
         topic_descr.data.measurement_params.freq = test_freq_set[freq_idx];
         topic_descr.data.measurement_params.range.n = range + 1;
         topic_descr.data.measurement_params.range.autorange = is_autorange_enabled;
-        topic_descr.data.measurement_params.test_voltage = voltage_mv == 1000;
+        topic_descr.data.measurement_params.test_voltage = amplitude_code == WAVEGEN_AMPLITUDE_1V_CODE;
         bool was_calibrating = calibration_is_active(&calibration_run);
         process_calibration();
         publish_measurement();
