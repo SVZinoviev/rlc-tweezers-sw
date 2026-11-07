@@ -265,9 +265,8 @@ static int measure_i(int32_t *buffer, uint32_t samples_count)
 {
     pga_set_gain(PGA_GAIN_1);
     pga_set_mux(PGA_MUX_I);
-
-    vTaskDelay(10);
     pga_set_gain(ranges[range].Gi);
+    vTaskDelay(10);
 
     wave_generator_start();
     int ret = adc_data_collect(buffer, samples_count);
@@ -280,9 +279,8 @@ static int measure_u(int32_t *buffer, uint32_t samples_count)
 {
     pga_set_gain(PGA_GAIN_1);
     pga_set_mux(PGA_MUX_U);
-
-    vTaskDelay(10);
     pga_set_gain(ranges[range].Gu);
+    vTaskDelay(10);
 
     wave_generator_start();
     int ret = adc_data_collect(buffer, samples_count);
