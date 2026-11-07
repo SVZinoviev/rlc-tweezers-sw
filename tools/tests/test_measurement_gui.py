@@ -49,6 +49,17 @@ def collect_events(worker, timeout=2, measurements=None):
 
 
 class AnalysisTests(unittest.TestCase):
+    def test_noise_session_preserves_vectors_and_suppresses_impedance(self):
+        history = MeasurementHistory(mux_enabled=False)
+        history.append(Measurement(0, 1 + 2j, 3 + 4j))
+        snapshot = history.snapshot()
+        np.testing.assert_array_equal(snapshot["current"], [1 + 2j])
+        np.testing.assert_array_equal(snapshot["voltage"], [3 + 4j])
+        self.assertFalse(np.any(np.isfinite(snapshot["impedance"])))
+        self.assertFalse(np.any(np.isfinite(snapshot["measured_impedance"])))
+        for values in snapshot["parameters"].values():
+            self.assertTrue(np.all(np.isnan(values)))
+
     def test_console_labels_and_host_timestamp(self):
         record = parse_measurement(">\x00" + LINE, 12.5)
         self.assertEqual(record, Measurement(12.5, 4 - 2j, 8 + 6j))
@@ -143,7 +154,9 @@ class AnalysisTests(unittest.TestCase):
 
 
 class FakeSerial:
-    def __init__(self, *, reject=False, no_prompt=False, no_data=False, ignored=False, **options):
+    def __init__(self, *, reject=False, no_prompt=False, no_data=False, ignored=False,
+                 mux_confirmation=True, mux_ignored=False, amplitude_confirmation=True,
+                 amplitude_ignored=False, **options):
         self.options = options
         self.commands = []
         self.buffer = b""
@@ -152,6 +165,10 @@ class FakeSerial:
         self.no_prompt = no_prompt
         self.no_data = no_data
         self.ignored = ignored
+        self.mux_confirmation = mux_confirmation
+        self.mux_ignored = mux_ignored
+        self.amplitude_confirmation = amplitude_confirmation
+        self.amplitude_ignored = amplitude_ignored
 
     @property
     def in_waiting(self):
@@ -161,6 +178,17 @@ class FakeSerial:
         command = data.decode().strip()
         self.commands.append(command)
         response = command + "\r\n>\x00"
+        if command.startswith("amplitude "):
+            if self.amplitude_ignored:
+                response += "[CAL] Calibration busy; command ignored\r\n"
+            elif self.amplitude_confirmation:
+                response += f"[WGEN] Amplitude code: {command.split()[1]}\r\n"
+        if command in ("mux on", "mux off"):
+            if self.mux_ignored:
+                response += "[CAL] Calibration busy; command ignored\r\n"
+            elif self.mux_confirmation:
+                response += "[MUX] " + ("Automatic I/U switching enabled" if command == "mux on" else
+                                          "Inputs disconnected; autorange disabled") + "\r\n"
         if self.reject and command.startswith("range"):
             response = "Usage: range <1...7,a>\r\n>"
         if self.ignored and command == f"meas-log {LOG_COUNT}":
@@ -183,8 +211,9 @@ class FakeSerial:
 
 
 class StreamTests(unittest.TestCase):
-    def worker(self, device):
-        worker = MeasurementStream(StreamSettings(), serial_factory=lambda **options: device)
+    def worker(self, device, *, mux_enabled=True, amplitude_code=2730):
+        worker = MeasurementStream(StreamSettings(mux_enabled=mux_enabled, amplitude_code=amplitude_code),
+                                   serial_factory=lambda **options: device)
         worker.QUIET_SECONDS = 0.005
         worker.COMMAND_TIMEOUT = 0.05
         worker.NO_DATA_SECONDS = 0.1
@@ -198,9 +227,67 @@ class StreamTests(unittest.TestCase):
         self.assertEqual(sum(kind == "measurement" for kind, _ in events), 2)
         self.assertEqual(sum(kind == "rejected" for kind, _ in events), 1)
         self.assertNotIn("error", [kind for kind, _ in events])
-        self.assertEqual(device.commands, ["", "meas-log 0", "range 4", "freq 1000",
+        self.assertEqual(device.commands, ["", "meas-log 0", "mux on", "amplitude 2730", "range 4", "freq 1000",
                                             f"meas-log {LOG_COUNT}", "meas-log 0"])
         self.assertTrue(device.closed)
+
+    def test_noise_mode_disconnects_before_starting_measurement_log(self):
+        device = FakeSerial()
+        events = collect_events(self.worker(device, mux_enabled=False), measurements=2)
+        self.assertNotIn("error", [kind for kind, _ in events])
+        self.assertEqual(device.commands, ["", "meas-log 0", "mux off", "amplitude 2730", "range 4", "freq 1000",
+                                          f"meas-log {LOG_COUNT}", "meas-log 0"])
+
+    def test_amplitude_limits_and_confirmation_before_logging(self):
+        for code in (0, 1, 4095):
+            with self.subTest(code=code):
+                device = FakeSerial()
+                events = collect_events(self.worker(device, amplitude_code=code), measurements=2)
+                self.assertNotIn("error", [kind for kind, _ in events])
+                self.assertLess(device.commands.index(f"amplitude {code}"),
+                                device.commands.index(f"meas-log {LOG_COUNT}"))
+        for code in (-1, 4096, 1.5, "2"):
+            with self.subTest(code=code), self.assertRaises(ValueError):
+                StreamSettings(amplitude_code=code)
+
+    def test_unconfirmed_or_ignored_amplitude_prevents_acquisition(self):
+        for options, expected in ((dict(amplitude_confirmation=False), "confirmation"),
+                                  (dict(amplitude_ignored=True), "ignored")):
+            with self.subTest(options=options):
+                device = FakeSerial(**options)
+                events = collect_events(self.worker(device))
+                errors = [data for kind, data in events if kind == "error"]
+                self.assertEqual(len(errors), 1)
+                self.assertIn(expected, errors[0])
+                self.assertNotIn(f"meas-log {LOG_COUNT}", device.commands)
+                self.assertNotIn("range 4", device.commands)
+                self.assertTrue(device.closed)
+
+    def test_demo_amplitude_scales_vectors_and_zero_removes_tone(self):
+        vectors = []
+        for code in (0, 1365, 2730):
+            worker = MeasurementStream(StreamSettings(demo=True, amplitude_code=code))
+            worker.start()
+            events = collect_events(worker, measurements=1)
+            vectors.append(next(value for kind, value in events if kind == "measurement"))
+        self.assertEqual(vectors[0].current, 0)
+        self.assertEqual(vectors[0].voltage, 0)
+        self.assertAlmostEqual(vectors[1].current * 2, vectors[2].current, places=5)
+        self.assertAlmostEqual(vectors[1].voltage * 2, vectors[2].voltage, places=5)
+
+    def test_mux_must_be_confirmed_before_any_acquisition(self):
+        for mux_enabled in (True, False):
+            for options, expected in ((dict(mux_confirmation=False), "confirmation"),
+                                      (dict(mux_ignored=True), "ignored")):
+                with self.subTest(mux_enabled=mux_enabled, options=options):
+                    device = FakeSerial(**options)
+                    events = collect_events(self.worker(device, mux_enabled=mux_enabled))
+                    errors = [data for kind, data in events if kind == "error"]
+                    self.assertEqual(len(errors), 1)
+                    self.assertIn(expected, errors[0])
+                    self.assertNotIn(f"meas-log {LOG_COUNT}", device.commands)
+                    self.assertNotIn("range 4", device.commands)
+                    self.assertTrue(device.closed)
 
     def test_console_rejection_timeout_and_silent_stream(self):
         for options, expected in ((dict(reject=True), "rejected"),
@@ -254,6 +341,10 @@ class StreamTests(unittest.TestCase):
                     command, pending = pending.split(b"\r", 1)
                     commands.append(command.decode())
                     response = command + b"\r\n>\x00"
+                    if command == b"mux on":
+                        response += b"[MUX] Automatic I/U switching enabled\r\n"
+                    if command.startswith(b"amplitude "):
+                        response += b"[WGEN] Amplitude code: " + command.split()[1] + b"\r\n"
                     if command == f"meas-log {LOG_COUNT}".encode():
                         response += LINE.encode()
                     os.write(master, response)

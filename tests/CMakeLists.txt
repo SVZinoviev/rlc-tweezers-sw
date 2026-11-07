@@ -30,4 +30,27 @@ target_compile_options(adc_integrator_test PRIVATE -Wall -Wextra -Werror -UNDEBU
 target_link_options(adc_integrator_test PRIVATE -Wl,--gc-sections)
 add_test(NAME adc_long_integration COMMAND adc_integrator_test)
 
+add_executable(mux_console_test
+    mux_console_test.c
+    ../src/app/calibration.c
+    ../kaikki-framework/program-modules/shell/commands_parser.c
+)
+target_include_directories(mux_console_test PRIVATE mocks ../src/app ../src/drivers
+    ../kaikki-framework ../kaikki-framework/program-modules/lists)
+target_compile_options(mux_console_test PRIVATE -Wall -Wextra -Wno-unused-parameter
+    -ffunction-sections -fdata-sections -UNDEBUG)
+target_link_options(mux_console_test PRIVATE -Wl,--gc-sections)
+target_link_libraries(mux_console_test PRIVATE m)
+add_test(NAME mux_console_noise_capture COMMAND mux_console_test)
+
+add_executable(wave_generator_test
+    wave_generator_test.c
+    ../kaikki-framework/program-modules/kfw-math/sin-cos-lut/sin_cos_lut.c
+)
+target_include_directories(wave_generator_test PRIVATE mocks ../src/app ../src/drivers ../kaikki-framework)
+target_compile_options(wave_generator_test PRIVATE -Wall -Wextra -Werror -UNDEBUG
+    -ffunction-sections -fdata-sections)
+target_link_options(wave_generator_test PRIVATE -Wl,--gc-sections)
+add_test(NAME excitation_amplitude_range COMMAND wave_generator_test)
+
 add_subdirectory(../kaikki-framework/program-modules/kfw-math/tests kfw-math-tests)

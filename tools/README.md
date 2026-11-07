@@ -14,8 +14,13 @@ missing. Close other serial monitors before starting.
    (100 Hz, 1 kHz, or 10 kHz). The range menu shows both PGA gains.
 2. Select **meas-log** or **Raw ADC** as the data source, the statistics window
    (2–10,000 measurements, default 500), and reference resistor (default 1,600 Ω).
+   Set **Excitation [0–4095 DAC p-p]** from 0 to 4,095 (default 2,730).
+   Enable **PGA/ADC noise (MUX off)** to capture with both PGA inputs disconnected.
 3. Press **Start**. The app stops any old logging, waits for it to finish, sends
-   `range <n>` and `freq <Hz>`. In console-vector mode it starts
+   `mux on` (normal) or `mux off` (noise) and waits for device confirmation, then
+   applies `amplitude <code>` and waits for confirmation before sending
+   `range <n>` and `freq <Hz>`. Firmware must support MUX and amplitude commands.
+   In console-vector mode it starts
    `meas-log 4294967295`; in raw mode it repeatedly requests `adc-raw i <count>`
    and `adc-raw u <count>`, keeping `meas-log` disabled.
 4. Each measurement enters the rolling window and updates the values and visible
@@ -23,7 +28,8 @@ missing. Close other serial monitors before starting.
    during acquisition; stop and restart to change them and begin fresh statistics.
 5. **Stop** sends `meas-log 0` and closes the port, retaining the captured window.
    Closing the app also requests logging to stop. Range/frequency remain selected
-   on the device. Transport errors stop acquisition and appear in the status bar.
+   on the device, as do the selected MUX state and amplitude. Transport errors stop acquisition
+   and appear in the status bar.
 
 The **Vectors** tab plots U, I, and complex Z separately on Re/Im axes, with the
 rolling cloud, mean, and latest vector from the origin. U and I use separate scales
@@ -123,7 +129,8 @@ U/I vectors, their histograms and angular jitter, and raw waveforms do not rotat
 or change when Z calibration is applied. Z plots and Z statistics use corrected Z.
 
 Standards are remembered **in app memory only**, separately by serial port (or
-demo), source, frequency, range, and reference resistor. Changing any of those
+demo), source, frequency, range, reference resistor, MUX mode, and excitation
+amplitude. Changing any of those
 settings selects a matching profile; restarting the app clears them. Stop/Start
 between standards and DUT prevents their statistics from mixing.
 **Reset Z calibration** clears both standards for the current captured session's
@@ -203,6 +210,84 @@ no graphical display is accessible. Simulated tests do not verify analog hardwar
 The GUI embeds Matplotlib using its [Tk canvas](https://matplotlib.org/stable/gallery/user_interfaces/embedding_in_tk_sgskip.html)
 and uses [pySerial's bounded reads/writes](https://pyserial.readthedocs.io/en/latest/pyserial_api.html)
 in a background thread so serial waits do not block the interface.
+
+## Excitation amplitude
+
+**Excitation [0–4095 DAC p-p]** sets the generator's peak-to-peak DAC span from **0 to
+4,095**. Press **Start** to apply it; Stop/Start starts fresh statistics when
+changing amplitude. Both data sources use this setting, and both CSV exports
+record `excitation_amplitude_code`. Z calibration profiles are kept separately
+for each amplitude. Demo waveforms scale with the selected amplitude.
+
+The console command is:
+
+```text
+amplitude 2730
+```
+
+The sine is centered at DAC code 2,048. Code **0** produces a constant midscale
+DAC output, removing AC excitation while keeping the sampling timing active.
+Code **4,095** produces the full 0–4,095 sine span. The existing 1 V output uses
+code **2,730**, and the existing 100 mV output uses code **272**. These are DAC
+codes, not millivolts; the voltage at the DUT depends on the analog output path.
+The separate DC offset setting is unchanged.
+
+Amplitude changes are rejected during firmware calibration. Calibration uses
+the existing 1 V preset, then restores the previously selected code. The selected
+amplitude is not stored in flash and resets to the 1 V preset at startup.
+The GUI stops acquisition if the device does not confirm the requested code;
+install firmware with the `amplitude` command before using it.
+
+```sh
+python3 tools/measurement_gui.py --port /dev/ttyACM0 --source raw --amplitude 1365
+python3 tools/measurement_gui.py --port /dev/ttyACM0 --source raw --mux-off --amplitude 0
+```
+
+## PGA/ADC noise capture
+
+In the GUI, select **PGA/ADC noise (MUX off)**, choose the source and range,
+then press **Start**. **Raw ADC** shows the noise buffers with DC level and
+residual RMS; **meas-log** shows the demodulated noise vector distribution.
+Stop acquisition to change the checkbox. Starting with the checkbox cleared
+sends `mux on` and restores normal I/U switching. Stop retains the MUX state;
+neither mode automatically enables autorange.
+
+Noise sessions keep their own calibration profile, disable Z calibration,
+and show impedance and R/C/L/Q/D as N/A. Both CSV exports include `mux_enabled`
+so noise captures remain identifiable after export. Demo mode simulates noise
+when the checkbox is selected, independently of the chosen demo fixture.
+
+```sh
+python3 tools/measurement_gui.py --port /dev/ttyACM0 --source raw --mux-off --range 1
+python3 tools/measurement_gui.py --demo --source raw --mux-off --autostart
+```
+
+The console command `mux off` opens both analog input switches to the PGA and
+keeps them open during normal measurements and `adc-raw` captures. It disables
+autorange and holds the current range. Select a manual range to choose the PGA
+gain, for example:
+
+```text
+mux off
+range 1
+adc-raw i 1024
+adc-raw u 1024
+```
+
+At range 1, the I capture uses PGA gain 1,000 and the U capture uses gain 1.
+Range 4 uses unity gain for both. The channel labels select the usual gain path;
+both physical inputs stay disconnected. Excitation continues as usual, and the
+disconnected PGA input can still pick up interference. Impedance values in this
+mode do not describe a connected DUT.
+
+The GUI sends the selected MUX state explicitly on each Start and waits for the
+measurement task's acknowledgement before acquiring. A missing acknowledgement
+(including older firmware without `mux`) stops acquisition with an error.
+The range and frequency commands preserve the disconnected state. Calibration and
+autorange commands are rejected until `mux on` restores automatic I/U input
+selection. Finish or cancel any active device calibration before `mux off`.
+Use `range a` afterward if autorange is wanted. The MUX defaults to enabled on
+restart; this setting is not stored in flash.
 
 # ADC console capture
 

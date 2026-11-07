@@ -18,7 +18,7 @@ from serial.tools import list_ports
 from measurement_analysis import (MeasurementHistory, PARAMETER_UNITS, RANGE_LABELS,
                                   Z_CALIBRATION_COUNT, ImpedanceCalibration, RANGE_GAINS, format_number)
 from measurement_plots import MeasurementPlots
-from measurement_stream import MeasurementStream, StreamSettings
+from measurement_stream import DEFAULT_AMPLITUDE_CODE, MeasurementStream, StreamSettings
 from raw_measurement import LOG_SOURCE, RAW_SOURCE
 
 
@@ -39,6 +39,7 @@ class MeasurementApp:
         self.session_key = None
         self.session_range = args.gain_range
         self.session_source = LOG_SOURCE
+        self.session_amplitude = getattr(args, "amplitude", DEFAULT_AMPLITUDE_CODE)
         self.port = tk.StringVar(value=args.port)
         self.baud = tk.StringVar(value=str(args.baud))
         self.gain_range = tk.StringVar(value=RANGE_LABELS[args.gain_range - 1])
@@ -49,6 +50,8 @@ class MeasurementApp:
         self.source = tk.StringVar(value=RAW_SOURCE if getattr(args, "source", "meas-log") == "raw" else LOG_SOURCE)
         self.raw_samples = tk.StringVar(value=str(getattr(args, "raw_samples", 512)))
         self.demo_fixture = tk.StringVar(value=getattr(args, "demo_fixture", "RC DUT"))
+        self.noise_mode = tk.BooleanVar(value=getattr(args, "mux_off", False))
+        self.amplitude = tk.StringVar(value=str(self.session_amplitude))
         self.model = tk.StringVar(value="Series")
         self.status = tk.StringVar(value="Ready — select settings and press Start")
         self.count = tk.StringVar(value="No measurements")
@@ -130,6 +133,14 @@ class MeasurementApp:
         ttk.Button(acquisition, text="Reset Z calibration", command=self.reset_calibration).pack(side="left", pady=(16, 0))
         self.raw_export_button = ttk.Button(acquisition, text="Export ADC CSV", command=self.export_raw_csv)
         self.raw_export_button.pack(side="right", pady=(16, 0))
+        noise_controls = ttk.Frame(self.root, padding=(12, 0, 12, 8))
+        noise_controls.pack(fill="x")
+        self._field(noise_controls, "Excitation [0–4095 DAC p-p]", self.amplitude, width=10)
+        noise = ttk.Checkbutton(noise_controls, text="PGA/ADC noise (MUX off)", variable=self.noise_mode)
+        noise.pack(side="left")
+        self.configuration_widgets.append((noise, "normal"))
+        ttk.Label(noise_controls, text="Applied on Start · select Raw ADC to inspect noise waveforms",
+                  foreground="#64748b").pack(side="left", padx=12)
 
     @staticmethod
     def _ports():
@@ -196,19 +207,22 @@ class MeasurementApp:
             return
         try:
             history = MeasurementHistory(int(self.window.get()), int(self.frequency.get()),
-                                         float(self.reference.get()))
+                                         float(self.reference.get()), mux_enabled=not self.noise_mode.get())
             settings = StreamSettings(self.port.get().strip(), int(self.baud.get()),
                                       RANGE_LABELS.index(self.gain_range.get()) + 1,
                                       history.frequency, self.demo.get(), self.source.get(),
-                                      int(self.raw_samples.get()), self.demo_fixture.get())
+                                      int(self.raw_samples.get()), self.demo_fixture.get(),
+                                      mux_enabled=history.mux_enabled, amplitude_code=int(self.amplitude.get()))
         except ValueError as error:
             messagebox.showerror("Invalid measurement settings", str(error), parent=self.root)
             return
         self.history = history
         self.session_range = settings.gain_range
         self.session_source = settings.source
+        self.session_amplitude = settings.amplitude_code
         self.session_key = ("demo" if settings.demo else settings.port,
-                            settings.source, settings.frequency, settings.gain_range, history.reference)
+                            settings.source, settings.frequency, settings.gain_range, history.reference,
+                            settings.mux_enabled, settings.amplitude_code)
         self.history.calibration = self.calibration_profiles.setdefault(self.session_key, ImpedanceCalibration())
         self.latest_raw = None
         self.rejected = 0
@@ -239,15 +253,18 @@ class MeasurementApp:
                 if kind == "measurement":
                     self.history.append(payload)
                     changed = True
-                    self.status.set("DEMO — simulated data" if self.worker.settings.demo else "Streaming")
+                    prefix = "DEMO — " if self.worker.settings.demo else ""
+                    self.status.set(prefix + ("Streaming" if self.history.mux_enabled else
+                                             "PGA/ADC noise — MUX off"))
                 elif kind == "raw":
                     self.latest_raw = payload
                     self.history.append(payload.measurement(self.session_range))
                     changed = True
                     clipped = payload.current.near_rail or payload.voltage.near_rail
                     prefix = "DEMO — " if self.worker.settings.demo else ""
-                    self.status.set(prefix + ("Raw ADC near rail: adjust range; impedance undefined" if clipped else
-                                              "Raw ADC — I/U buffers captured sequentially"))
+                    mode = "Raw ADC" if self.history.mux_enabled else "PGA/ADC noise — MUX off"
+                    self.status.set(prefix + mode + (" near rail: adjust range; impedance undefined" if clipped else
+                                                      " — I/U buffers captured sequentially"))
                 elif kind == "rejected":
                     self.rejected += 1
                     self.console_lines.append("Rejected measurement: " + payload)
@@ -278,10 +295,13 @@ class MeasurementApp:
         snapshot["raw_capture"] = self.latest_raw
         calibration = self.history.calibration
         self.calibration_value.set(f"Z calibration [{self.session_source}, {self.history.frequency} Hz, "
-            f"range {self.session_range}]: Short {self._format_z(calibration.z_short)} · "
+            f"range {self.session_range}, amplitude {self.session_amplitude}]: Short {self._format_z(calibration.z_short)} · "
             f"Open {self._format_z(calibration.z_open)} · Last {Z_CALIBRATION_COUNT} pairs per standard")
+        if not self.history.mux_enabled:
+            self.calibration_value.set("MUX off — PGA/ADC noise capture; impedance and Z calibration unavailable")
         for button in self.calibration_buttons:
-            button.configure(state="normal" if len(self.history.samples) >= Z_CALIBRATION_COUNT else "disabled")
+            button.configure(state="normal" if self.history.mux_enabled and
+                             len(self.history.samples) >= Z_CALIBRATION_COUNT else "disabled")
         self.raw_export_button.configure(state="normal" if self.latest_raw is not None else "disabled")
         size = len(self.history.samples)
         self.count.set(f"Window {size}/{self.history.samples.maxlen} · "
@@ -292,6 +312,8 @@ class MeasurementApp:
             self.z_value.set(f"Z = {z.real:.7g} {sign} j{abs(z.imag):.7g} Ω   |Z| = {format_number(abs(z), 'Ω')}")
         else:
             self.z_value.set("Z = N/A — invalid ratio or calibration pole" if size else "Z = N/A")
+        if not self.history.mux_enabled:
+            self.z_value.set("Z = N/A — MUX off (PGA/ADC noise)")
         for name, values in snapshot["parameters"].items():
             self.metric_values[name].set(format_number(values[-1], PARAMETER_UNITS[name]) if size else "N/A")
         for key, stats in snapshot["statistics"].items():
@@ -315,6 +337,8 @@ class MeasurementApp:
 
     def calibrate_impedance(self, fixture):
         try:
+            if not self.history.mux_enabled:
+                raise ValueError("Z calibration requires connected I/U inputs; disable noise mode and start a new session")
             if self.latest_raw is not None:
                 channel = self.latest_raw.current if fixture == "Short" else self.latest_raw.voltage
                 if channel.r_squared < 0.9:
@@ -357,7 +381,7 @@ class MeasurementApp:
                     "i_re_codes", "i_im_codes", "u_re_codes", "u_im_codes", "z_re_ohm", "z_im_ohm",
                     "r_ohm", "x_ohm", "c_f", "l_h", "q", "d", "source",
                     "z_measured_re_ohm", "z_measured_im_ohm", "z_short_re_ohm", "z_short_im_ohm",
-                    "y_open_re_s", "y_open_im_s"))
+                    "y_open_re_s", "y_open_im_s", "mux_enabled", "excitation_amplitude_code"))
                 for index, sample in enumerate(self.history.samples):
                     z = snapshot["impedance"][index]
                     current, voltage = snapshot["current"][index], snapshot["voltage"][index]
@@ -366,7 +390,8 @@ class MeasurementApp:
                         self.history.reference, self.model.get(), current.real, current.imag,
                         voltage.real, voltage.imag, z.real, z.imag,
                         *(values[index] for values in snapshot["parameters"].values()), self.session_source,
-                        measured.real, measured.imag, *self.history.calibration.metadata()))
+                        measured.real, measured.imag, *self.history.calibration.metadata(), self.history.mux_enabled,
+                        self.session_amplitude))
             self.status.set(f"Exported {len(self.history.samples)} measurements to {filename}")
         except OSError as error:
             messagebox.showerror("Export failed", str(error), parent=self.root)
@@ -385,12 +410,13 @@ class MeasurementApp:
                 writer = csv.writer(handle)
                 writer.writerow(("index", "channel_time_offset_s", "i_raw", "u_raw", "i_fit", "u_fit",
                     "frequency_hz", "range", "gain_i", "gain_u", "reference_ohm",
-                    "z_short_re_ohm", "z_short_im_ohm", "y_open_re_s", "y_open_im_s"))
+                    "z_short_re_ohm", "z_short_im_ohm", "y_open_re_s", "y_open_im_s", "mux_enabled",
+                    "excitation_amplitude_code"))
                 for index, (current, voltage) in enumerate(zip(capture.current.samples, capture.voltage.samples)):
                     writer.writerow((index, index / (8 * self.history.frequency), current, voltage,
                         capture.current.fitted[index], capture.voltage.fitted[index], self.history.frequency,
                         self.session_range, gain_i, gain_u, self.history.reference,
-                        *self.history.calibration.metadata()))
+                        *self.history.calibration.metadata(), self.history.mux_enabled, self.session_amplitude))
             self.status.set(f"Exported latest raw I/U buffers to {filename}")
         except OSError as error:
             messagebox.showerror("Export failed", str(error), parent=self.root)
@@ -429,12 +455,16 @@ def main(argv=None):
     parser.add_argument("--source", choices=("meas-log", "raw"), default="meas-log")
     parser.add_argument("--samples", dest="raw_samples", type=int, default=512, help="Raw ADC points per channel")
     parser.add_argument("--demo-fixture", choices=("RC DUT", "Short", "Open"), default="RC DUT")
+    parser.add_argument("--mux-off", action="store_true", help="Disconnect PGA inputs for ADC/PGA noise capture")
+    parser.add_argument("--amplitude", type=int, default=DEFAULT_AMPLITUDE_CODE,
+                        help="Excitation peak-to-peak DAC span, 0..4095 (default: 2730, existing 1 V setting)")
     parser.add_argument("--autostart", action="store_true", help="Start immediately after opening the window")
     args = parser.parse_args(argv)
     try:
         MeasurementHistory(args.window, args.frequency, args.reference)
         StreamSettings(args.port, args.baud, args.gain_range, args.frequency, args.demo,
-                       RAW_SOURCE if args.source == "raw" else LOG_SOURCE, args.raw_samples, args.demo_fixture)
+                       RAW_SOURCE if args.source == "raw" else LOG_SOURCE, args.raw_samples, args.demo_fixture,
+                       mux_enabled=not args.mux_off, amplitude_code=args.amplitude)
     except ValueError as error:
         parser.error(str(error))
     try:

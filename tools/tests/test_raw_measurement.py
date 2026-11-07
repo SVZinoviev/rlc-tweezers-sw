@@ -205,10 +205,12 @@ class RawSerial(FakeSerial):
 
 
 class RawTransportTests(unittest.TestCase):
-    def capture(self, device):
-        worker = MeasurementStream(StreamSettings(source=RAW_SOURCE, raw_samples=64),
+    def capture(self, device, *, mux_enabled=True, amplitude_code=2730):
+        worker = MeasurementStream(StreamSettings(source=RAW_SOURCE, raw_samples=64, mux_enabled=mux_enabled,
+                                                 amplitude_code=amplitude_code),
                                    serial_factory=lambda **kwargs: device)
         worker.QUIET_SECONDS = 0.005
+        worker.COMMAND_TIMEOUT = 0.1
         worker.RAW_TIMEOUT = 0.1
         events = []
         worker.start()
@@ -235,12 +237,36 @@ class RawTransportTests(unittest.TestCase):
         self.assertTrue(captures)
         self.assertEqual(len(captures[0].current.samples), 64)
         self.assertAlmostEqual(captures[0].measurement(4).current.real, 80000, delta=0.1)
-        self.assertEqual(device.commands[:6], ["", "meas-log 0", "range 4", "freq 1000",
+        self.assertEqual(device.commands[:8], ["", "meas-log 0", "mux on", "amplitude 2730", "range 4", "freq 1000",
                                               "adc-raw i 64", "adc-raw u 64"])
         self.assertEqual(device.commands[-1], "meas-log 0")
         self.assertNotIn("meas-log 4294967295", device.commands)
         self.assertTrue(device.closed)
         self.assertNotIn("error", [kind for kind, _ in events])
+
+    def test_noise_mode_sets_mux_before_raw_captures(self):
+        device = RawSerial()
+        events = self.capture(device, mux_enabled=False, amplitude_code=0)
+        self.assertNotIn("error", [kind for kind, _ in events])
+        self.assertTrue(any(kind == "raw" for kind, _ in events))
+        self.assertEqual(device.commands[:8], ["", "meas-log 0", "mux off", "amplitude 0", "range 4", "freq 1000",
+                                              "adc-raw i 64", "adc-raw u 64"])
+
+    def test_missing_amplitude_confirmation_prevents_raw_capture(self):
+        device = RawSerial()
+        device.amplitude_confirmation = False
+        events = self.capture(device)
+        self.assertIn("error", [kind for kind, _ in events])
+        self.assertFalse(any(command.startswith("adc-raw") for command in device.commands))
+        self.assertTrue(device.closed)
+
+    def test_missing_mux_confirmation_prevents_raw_capture(self):
+        device = RawSerial()
+        device.mux_confirmation = False
+        events = self.capture(device, mux_enabled=False)
+        self.assertIn("error", [kind for kind, _ in events])
+        self.assertFalse(any(command.startswith("adc-raw") for command in device.commands))
+        self.assertTrue(device.closed)
 
     def test_bad_partial_and_failed_frames_stop_cleanly(self):
         for failure in ("index", "truncated", "failed"):
@@ -253,6 +279,94 @@ class RawTransportTests(unittest.TestCase):
 
 
 class RawTkTests(unittest.TestCase):
+    def test_noise_and_amplitude_controls_profiles_readouts_and_exports(self):
+        import tkinter as tk
+        from measurement_gui import MeasurementApp
+        try:
+            root = tk.Tk()
+        except tk.TclError as error:
+            self.skipTest(f"Graphical display unavailable: {error}")
+        root.withdraw()
+        args = argparse.Namespace(window=30, frequency=1000, reference=1600, port="/dev/ttyACM0",
+            baud=115200, gain_range=4, demo=True, autostart=False, source="raw", raw_samples=64)
+        app = MeasurementApp(root, args)
+
+        def finish_session():
+            app.stop()
+            deadline = time.monotonic() + 4
+            while app.worker is not None and time.monotonic() < deadline:
+                root.update()
+                time.sleep(0.01)
+            self.assertIsNone(app.worker)
+
+        try:
+            app.start()
+            finish_session()
+            normal_profile = app.history.calibration
+            normal_profile.z_short = 0.8 + 0.1j
+            app.amplitude.set("4096")
+            with patch("measurement_gui.messagebox.showerror") as error:
+                app.start()
+                error.assert_called_once()
+            self.assertIsNone(app.worker)
+            app.amplitude.set("4095")
+            app.start()
+            self.assertEqual(app.worker.settings.amplitude_code, 4095)
+            self.assertIsNot(app.history.calibration, normal_profile)
+            self.assertIsNone(app.history.calibration.z_short)
+            finish_session()
+            app.noise_mode.set(True)
+            app.amplitude.set("0")
+            app.start()
+            self.assertFalse(app.worker.settings.mux_enabled)
+            self.assertEqual(app.worker.settings.amplitude_code, 0)
+            self.assertIsNot(app.history.calibration, normal_profile)
+            root.after(1500, app.stop)
+            deadline = time.monotonic() + 6
+            while (not app.history.total or app.worker is not None) and time.monotonic() < deadline:
+                root.update()
+                time.sleep(0.01)
+            self.assertIsNone(app.worker)
+            self.assertGreater(app.history.total, 0)
+            self.assertLess(app.latest_raw.current.amplitude, 100)
+            self.assertIn("MUX off", app.z_value.get())
+            self.assertEqual(app.metric_values["R"].get(), "N/A")
+            self.assertEqual(app.notebook.tab(app.notebook.select(), "text"), "Raw ADC")
+            # Even after enough observations, a noise session cannot calibrate Z.
+            for _ in range(5):
+                app.history.append(app.latest_raw.measurement(4))
+            app._refresh()
+            self.assertTrue(all(str(button.cget("state")) == "disabled" for button in app.calibration_buttons))
+            with patch("measurement_gui.messagebox.showerror") as error:
+                app.calibrate_impedance("Short")
+                error.assert_called_once()
+            self.assertIsNone(app.history.calibration.z_short)
+            app.amplitude.set("4095")  # Exports describe the captured session.
+            with tempfile.TemporaryDirectory() as directory:
+                for name, export in (("raw", app.export_raw_csv), ("window", app.export_csv)):
+                    target = Path(directory) / f"{name}.csv"
+                    with patch("measurement_gui.filedialog.asksaveasfilename", return_value=str(target)):
+                        export()
+                    with target.open() as handle:
+                        rows = list(csv.DictReader(handle))
+                    self.assertTrue(rows)
+                    self.assertTrue(all(row["mux_enabled"] == "False" for row in rows))
+                    self.assertTrue(all(row["excitation_amplitude_code"] == "0" for row in rows))
+                    if name == "window":
+                        self.assertTrue(math.isnan(float(rows[-1]["z_re_ohm"])))
+            app.noise_mode.set(False)
+            app.amplitude.set("2730")
+            app.start()
+            self.assertTrue(app.worker.settings.mux_enabled)
+            self.assertIs(app.history.calibration, normal_profile)
+            finish_session()
+        finally:
+            if app.worker:
+                app.worker.stop()
+                app.worker.join(timeout=2)
+                app.worker = None
+            app.close()
+
     def test_live_raw_z_calibration_profiles_and_csv(self):
         import tkinter as tk
         from measurement_gui import MeasurementApp

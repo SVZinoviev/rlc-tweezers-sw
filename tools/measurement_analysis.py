@@ -209,7 +209,7 @@ def circuit_parameters(impedance, frequency, model="Series"):
 class MeasurementHistory:
     """Bounded session history; changing range/frequency starts a fresh session."""
 
-    def __init__(self, window=500, frequency=1000, reference=1600.0):
+    def __init__(self, window=500, frequency=1000, reference=1600.0, *, mux_enabled=True):
         if not 2 <= window <= 10000:
             raise ValueError("Window must be between 2 and 10000 measurements")
         if frequency not in (100, 1000, 10000):
@@ -219,6 +219,7 @@ class MeasurementHistory:
         self.samples = deque(maxlen=window)
         self.frequency = frequency
         self.reference = reference
+        self.mux_enabled = mux_enabled
         self.total = 0
         self.calibration = ImpedanceCalibration()
 
@@ -229,7 +230,8 @@ class MeasurementHistory:
     def snapshot(self, model="Series"):
         current = np.array([sample.current for sample in self.samples], dtype=complex)
         voltage = np.array([sample.voltage for sample in self.samples], dtype=complex)
-        measured = impedance_from_vectors(voltage, current, self.reference)
+        measured = (impedance_from_vectors(voltage, current, self.reference) if self.mux_enabled else
+                    np.full(current.shape, NAN_COMPLEX, dtype=complex))
         z = self.calibration.correct(measured)
         phase_difference = np.where((np.abs(current) > 0) & (np.abs(voltage) > 0),
                                     np.angle(voltage) - np.angle(current), np.nan)

@@ -15,6 +15,7 @@ from raw_measurement import LOG_SOURCE, RAW_SOURCE, analyze_raw_capture
 
 
 LOG_COUNT = 4294967295
+DEFAULT_AMPLITUDE_CODE = 2730
 
 
 class StreamError(RuntimeError):
@@ -35,6 +36,8 @@ class StreamSettings:
     source: str = LOG_SOURCE
     raw_samples: int = 512
     demo_fixture: str = "RC DUT"
+    mux_enabled: bool = True
+    amplitude_code: int = DEFAULT_AMPLITUDE_CODE
 
     def __post_init__(self):
         if not self.port.strip() or self.baud <= 0:
@@ -47,6 +50,8 @@ class StreamSettings:
             raise ValueError("ADC samples/channel must be 32..1024, divisible by 8")
         if self.demo_fixture not in ("RC DUT", "Short", "Open"):
             raise ValueError("Invalid demo fixture")
+        if not isinstance(self.amplitude_code, int) or not 0 <= self.amplitude_code <= 4095:
+            raise ValueError("Excitation amplitude must be an integer from 0 to 4095 (peak-to-peak DAC span)")
 
 
 class LineDecoder:
@@ -123,6 +128,34 @@ class MeasurementStream(threading.Thread):
             if self._read(port):
                 last_data = time.monotonic()
 
+    def _set_mux(self, port):
+        command = "mux on" if self.settings.mux_enabled else "mux off"
+        expected = ("Automatic I/U switching enabled" if self.settings.mux_enabled else
+                    "Inputs disconnected; autorange disabled")
+        self._confirmed_command(port, command, "MUX", expected)
+
+    def _confirmed_command(self, port, command, module, expected):
+        response = self._command(port, command)
+        deadline = time.monotonic() + self.COMMAND_TIMEOUT
+        decoder = LineDecoder()
+        # The shell prompt only confirms enqueueing. Wait for the measurement
+        # task's acknowledgement before collecting data with the new setting.
+        while True:
+            if self.stop_event.is_set():
+                raise Cancelled()
+            for line in decoder.feed(response.encode("ascii", errors="replace")):
+                if "command ignored" in line:
+                    raise StreamError(f"Device ignored {command!r}; finish calibration and retry")
+                if any(error in line for error in ("Usage:", "Invalid", "Unknown command", "not found")):
+                    raise StreamError(f"Console rejected {command!r}: {line}")
+                if line.endswith(f"[{module}] {expected}"):
+                    self._emit("console", line)
+                    return
+            if time.monotonic() >= deadline:
+                raise StreamError(f"No device confirmation for {command!r}; "
+                                  "install firmware supporting this command and retry")
+            response = self._read(port).decode("ascii", errors="replace").replace("\x00", "")
+
     def _capture_channel(self, port, channel):
         command = f"adc-raw {channel} {self.settings.raw_samples}"
         self._emit("console", "> " + command)
@@ -168,6 +201,9 @@ class MeasurementStream(threading.Thread):
             self._command(port, "")
             self._command(port, "meas-log 0")
             self._wait_for_quiet(port)
+            self._set_mux(port)
+            self._confirmed_command(port, f"amplitude {self.settings.amplitude_code}", "WGEN",
+                                    f"Amplitude code: {self.settings.amplitude_code}")
             self._command(port, f"range {self.settings.gain_range}")
             self._command(port, f"freq {self.settings.frequency}")
             if self.settings.source == RAW_SOURCE:
@@ -229,18 +265,30 @@ class MeasurementStream(threading.Thread):
                 voltage = current
                 current = voltage * 1600 / measured
             voltage *= np.exp(1j * rng.normal(0, 0.0008)) * (1 + rng.normal(0, 0.0006))
+            scale = self.settings.amplitude_code / DEFAULT_AMPLITUDE_CODE
+            current *= scale
+            voltage *= scale
             if self.settings.source == RAW_SOURCE:
                 gain_i, gain_u = RANGE_GAINS[self.settings.gain_range - 1]
                 angle = 2 * np.pi * np.arange(self.settings.raw_samples) / 8
                 buffers = []
                 for vector, gain, offset in ((current, gain_i, 15000), (voltage, gain_u, -25000)):
-                    values = 2 * gain * (vector.real * np.sin(angle) + vector.imag * np.cos(angle))
-                    values += offset + rng.normal(0, 60, len(angle))
+                    if self.settings.mux_enabled:
+                        values = 2 * gain * (vector.real * np.sin(angle) + vector.imag * np.cos(angle))
+                        values += offset + rng.normal(0, 60, len(angle))
+                    else:
+                        values = offset + rng.normal(0, math.hypot(60, gain * 0.8), len(angle))
                     buffers.append(np.clip(np.rint(values), -(1 << 23), (1 << 23) - 1).astype(np.int32))
                 self._emit("raw", analyze_raw_capture(time.monotonic() - start, *buffers))
                 if self.stop_event.wait(0.5):
                     break
                 continue
+            if not self.settings.mux_enabled:
+                vectors = []
+                for gain in RANGE_GAINS[self.settings.gain_range - 1]:
+                    sigma = math.hypot(60, gain * 0.8) / (gain * math.sqrt(2 * self.settings.raw_samples))
+                    vectors.append(complex(*rng.normal(0, sigma, 2)))
+                current, voltage = vectors
             line = (f"[MSRMT] Im I: {current.imag:.6f} Re I: {current.real:.6f} "
                     f"Im U: {voltage.imag:.6f} Re U: {voltage.real:.6f}, phi_I: 0")
             self._emit("measurement", parse_measurement(line, time.monotonic() - start))

@@ -13,6 +13,9 @@ typedef struct {
     int unused;
 } SPI_HandleTypeDef;
 typedef struct {
+    int unused;
+} DAC_HandleTypeDef;
+typedef struct {
     uint32_t TypeErase, Banks, Page, NbPages;
 } FLASH_EraseInitTypeDef;
 uint32_t __get_PRIMASK(void);
