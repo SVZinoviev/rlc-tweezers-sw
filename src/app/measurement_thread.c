@@ -93,9 +93,9 @@ static void set_measurement_frequency(unsigned index)
 {
     freq_idx = index;
     switch (index) {
-        case 0: adc_set_sampling_rate(ADC_SAMPLING_RATE_1kHz); wave_generator_set_frequency_100Hz(); break;
-        case 1: adc_set_sampling_rate(ADC_SAMPLING_RATE_10kHz); wave_generator_set_frequency_1kHz(); break;
-        case 2: adc_set_sampling_rate(ADC_SAMPLING_RATE_100kHz); wave_generator_set_frequency_10kHz(); break;
+        case 0: adc_set_sampling_rate(ADC_SAMPLING_RATE_800Hz); wave_generator_set_frequency_100Hz(); break;
+        case 1: adc_set_sampling_rate(ADC_SAMPLING_RATE_8kHz); wave_generator_set_frequency_1kHz(); break;
+        case 2: adc_set_sampling_rate(ADC_SAMPLING_RATE_80kHz); wave_generator_set_frequency_10kHz(); break;
     }
     memset(&complex_ui_filtered, 0, sizeof(complex_ui_filtered));
 }
