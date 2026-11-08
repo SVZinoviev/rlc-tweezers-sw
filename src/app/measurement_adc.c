@@ -11,7 +11,6 @@
 #define ADC_EXT_INTERRUPT_LINE 11
 
 #define ADS127L11_DATA_WORDS_COUNT 3
-#define ADS127L11_LOWEST_DATA_RATE_SPS 10000
 
 static struct ads127l11_interface ads127l11;
 static struct {
@@ -26,68 +25,45 @@ static void adc_data_ready_handler(void);
 
 int adc_init(void)
 {
-    int ret = -1;
-
     ads127l11.cs_pin_control = GPIO_set_ads127l11_cs_pin;
     ads127l11.drdy_pin_get_state = GPIO_get_ads127l11_drdy_pin;
     ads127l11.reset_pin_control = GPIO_set_ads127l11_reset_pin;
     ads127l11.spi_transmit_receive = SPI2_transmit_receive;
     ads127l11.start_conv_pin_control = NULL;
 
-    ads127l11_init(&ads127l11);
-    ads127l11_filter_set(ADS127L11_FILTER_SINC4_OSR512);
-    ads127l11_buffers_enable(1);
+    // Match the initial 100 Hz excitation; later rate changes select ADC filters.
+    if (ads127l11_init(&ads127l11) != ADS127L11_STAT_OK ||
+        adc_set_sampling_rate(ADC_SAMPLING_RATE_800Hz) != 0 ||
+        ads127l11_buffers_enable(1) != ADS127L11_STAT_OK) {
+        return -1;
+    }
 
-    ext_interrupts_set_cb(ADC_EXT_INTERRUPT_LINE, adc_data_ready_handler);
-
-    return ret;
+    return ext_interrupts_set_cb(ADC_EXT_INTERRUPT_LINE, adc_data_ready_handler);
 }
 
 int adc_set_sampling_rate(enum adc_sampling_rate rate)
 {
-    int ret = 0;
-    enum ads127l11_filter flt;
+    enum ads127l11_filter filter;
 
+    // Actual DRDY rates with the board's 20.48 MHz ADC clock.
     switch (rate) {
-        case ADC_SAMPLING_RATE_200kHz:
-            flt = ADS127L11_FILTER_WIDE_OSR64;
+        case ADC_SAMPLING_RATE_80kHz:
+            filter = ADS127L11_FILTER_WIDE_OSR128;
             break;
 
-        case ADC_SAMPLING_RATE_100kHz:
-            flt = ADS127L11_FILTER_WIDE_OSR128;
+        case ADC_SAMPLING_RATE_8kHz:
+            filter = ADS127L11_FILTER_SINC4_SINC1_OSR40;
             break;
 
-        case ADC_SAMPLING_RATE_50kHz:
-            flt = ADS127L11_FILTER_SINC4_OSR256;
-            break;
-
-        case ADC_SAMPLING_RATE_25kHz:
-            flt = ADS127L11_FILTER_SINC4_OSR512;
-            break;
-
-        case ADC_SAMPLING_RATE_12_5kHz:
-            flt = ADS127L11_FILTER_SINC4_OSR1024;
-            break;
-
-        case ADC_SAMPLING_RATE_6_25kHz:
-            flt = ADS127L11_FILTER_SINC4_OSR2048;
-            break;
-
-        case ADC_SAMPLING_RATE_10kHz:
-            flt = ADS127L11_FILTER_SINC4_SINC1_OSR40;
-            break;
-
-        case ADC_SAMPLING_RATE_1kHz:
-            flt = ADS127L11_FILTER_SINC4_SINC1_OSR400;
+        case ADC_SAMPLING_RATE_800Hz:
+            filter = ADS127L11_FILTER_SINC4_SINC1_OSR400;
             break;
 
         default:
-            flt = ADS127L11_FILTER_SINC4_SINC1_OSR400;
+            return -1;
     }
 
-    ret = ads127l11_filter_set(flt);
-
-    return ret;
+    return ads127l11_filter_set(filter);
 }
 
 static union {
@@ -132,7 +108,7 @@ int adc_data_collect(int32_t* buffer, uint32_t samples)
  *           First flag is resetted.
  *           I,Q integrators are resetted.
  *        2. Sample endianness is converted.
- *           I, Q components are calculated.
+ *           Native ADC-filter outputs advance I/Q, the raw buffer and count.
  */
 
 // The 10 kHz measurement integrates 8000 samples; 32-bit sums overflow at full
