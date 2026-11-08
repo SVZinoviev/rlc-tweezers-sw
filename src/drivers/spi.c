@@ -160,8 +160,7 @@ void SPI2_DMA_rx_start(void)
     SET_BIT(hdma_spi2_tx.Instance->CCR, DMA_CCR_EN);
 
     __HAL_SPI_ENABLE(&hspi2);
-    SET_BIT(hspi2.Instance->CR2, SPI_CR2_RXDMAEN);
-    SET_BIT(hspi2.Instance->CR2, SPI_CR2_TXDMAEN);
+    SET_BIT(SPI2->CR2, SPI_CR2_RXDMAEN | SPI_CR2_TXDMAEN);
 }
 
 /**
