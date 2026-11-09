@@ -52,6 +52,34 @@ residual RMS, R², and number of points within 0.5% of the signed ADC rails. The
 time axis starts independently for each channel, using `sample_rate = 8 × f`.
 The buffers are sequential acquisitions, not simultaneous traces.
 
+The ADS127L11 selects native digital filters for each excitation frequency.
+With the board's 20.48 MHz ADC clock, the physical DRDY rate equals the returned
+sample rate. No software filtering or decimation is performed:
+
+| Excitation | ADC/returned sample rate | Native filter | Approximate −3 dB cutoff |
+| --- | --- | --- | --- |
+| 10 kHz | 80 ksps | Wideband, OSR128 | 33.0 kHz |
+| 1 kHz | 8 ksps | SINC4+SINC1, OSR40 | 3.54 kHz |
+| 100 Hz | 800 sps | SINC4+SINC1, OSR400 | 354 Hz |
+
+The native low-rate filters have wider bandwidths than the former software
+filters (approximately 1.2 kHz/120 Hz). Open-input hardware tests showed
+comparable IQ noise. The ADC clock, SPI rate, and eight-sample I/Q references
+remain unchanged. Each 100 ms IQ measurement uses 80, 800 or 8000 ADC outputs.
+
+Each I/U capture retains the existing delay after PGA/MUX switching and discards
+the initial SPI pipeline value. ADC digital-filter startup latency is handled
+by the converter. Analog channel settling is separate; raw buffers can still
+contain a DC settling tail. Every subsequent native ADC output is stored and
+integrated directly, so `adc-raw` buffers match the points used by firmware I/Q.
+
+The **Raw ADC** tab shows native ADC-filter outputs before software calibration.
+Their fitted amplitudes and phases include the selected ADC filter's response.
+The common filter response cancels in settled U/I ratios; individual channel
+vectors are not compensated for it. Noise RMS and distributions describe the
+native filter bandwidth. Near-rail checks describe the returned points and
+cannot exclude converter clipping before its internal digital filter.
+
 At the configured eight samples per excitation period, Python fits
 `ADC[n] = a sin(2πn/8) + b cos(2πn/8) + DC` using
 [least squares](https://numpy.org/doc/stable/reference/generated/numpy.linalg.lstsq.html).

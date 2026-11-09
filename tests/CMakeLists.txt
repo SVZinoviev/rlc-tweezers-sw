@@ -28,6 +28,7 @@ add_executable(adc_integrator_test adc_integrator_test.c)
 target_include_directories(adc_integrator_test PRIVATE mocks ../src/app ../src/drivers ../src/system ../kaikki-framework)
 target_compile_options(adc_integrator_test PRIVATE -Wall -Wextra -Werror -UNDEBUG -ffunction-sections -fdata-sections)
 target_link_options(adc_integrator_test PRIVATE -Wl,--gc-sections)
+target_link_libraries(adc_integrator_test PRIVATE m)
 add_test(NAME adc_long_integration COMMAND adc_integrator_test)
 
 add_executable(mux_console_test
