@@ -59,9 +59,11 @@ static bool is_autorange_enabled = false;
 // Keep both inputs disconnected during every capture when inspecting PGA/ADC noise.
 static bool is_mux_enabled = true;
 static uint32_t measurement_log_remaining = 0;
-//static enum freq_n {FREQ_100Hz = 100, FREQ_1kHz = 1000, FREQ_10kHz = 10000} freq = FREQ_100Hz;
 static enum freq_index {FREQ_IDX_100Hz = 0, FREQ_IDX_1kHz, FREQ_IDX_10kHz} freq_idx = FREQ_IDX_100Hz;
 static uint32_t test_freq_set[] = {100, 1000, 10000};
+// Measurements for one integration should be multiple of 8.
+// 8 samples per period
+static uint32_t samples_per_meas_lut[] = {320, 3200, 25600};
 static uint16_t amplitude_code = WAVEGEN_AMPLITUDE_1V_CODE;
 static bool offset_enabled;
 static struct {
@@ -406,8 +408,8 @@ static void measurement_thread_func(void* arg)
     while (1) {
         parse_commands();
 
-        samples_per_measurement = 80 * (test_freq_set[freq_idx] / 100);
-        
+        samples_per_measurement = samples_per_meas_lut[freq_idx];
+
         measure_ui_vectors();
 
         if (measurement_log_remaining > 0) {
