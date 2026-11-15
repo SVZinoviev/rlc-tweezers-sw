@@ -104,18 +104,24 @@ static void set_measurement_frequency(unsigned index)
 
 static void start_calibration(enum calibration_mode mode)
 {
-    if (calibration_is_active(&calibration_run)) return;
+    if (calibration_is_active(&calibration_run)) {
+        return;
+    }
+
     settings_before_calibration.frequency_index = freq_idx;
     settings_before_calibration.range = range;
     settings_before_calibration.autorange = is_autorange_enabled;
     settings_before_calibration.amplitude_code = amplitude_code;
     settings_before_calibration.offset = offset_enabled;
     settings_before_calibration.valid = true;
+
     calibration_start(&calibration_run, mode);
+
     is_autorange_enabled = false;
     range = calibration_run.range;
     amplitude_code = WAVEGEN_AMPLITUDE_1V_CODE;
     offset_enabled = false;
+
     wave_generator_set_amplitude_code(amplitude_code);
     wave_generator_set_offset(offset_enabled);
     set_measurement_frequency(0);
@@ -124,11 +130,15 @@ static void start_calibration(enum calibration_mode mode)
 
 static void restore_measurement_settings(void)
 {
-    if (!settings_before_calibration.valid) return;
+    if (!settings_before_calibration.valid) {
+        return;
+    }
+
     range = settings_before_calibration.range;
     is_autorange_enabled = settings_before_calibration.autorange;
     amplitude_code = settings_before_calibration.amplitude_code;
     offset_enabled = settings_before_calibration.offset;
+
     wave_generator_set_amplitude_code(amplitude_code);
     wave_generator_set_offset(offset_enabled);
     set_measurement_frequency(settings_before_calibration.frequency_index);
