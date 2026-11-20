@@ -62,6 +62,9 @@
 #define USART1_RX_PIN           LL_GPIO_PIN_10
 #define USART1_PORT             GPIOA
 
+#define ADC1_IN4_PIN            LL_GPIO_PIN_3
+#define ADC1_IN4_PORT           GPIOA
+
 static inline void gpio_write(GPIO_TypeDef *port, uint32_t pin, bool level)
 {
     if (level) {
@@ -222,6 +225,20 @@ void GPIO_deinit_usart1_pins(void)
 {
     gpio_deinit_pin(USART1_PORT, USART1_TX_PIN);
     gpio_deinit_pin(USART1_PORT, USART1_RX_PIN);
+}
+
+// ADC1 pins: PA3 ADC1_IN4
+void GPIO_init_adc1_pins(void)
+{
+    LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOA);
+
+    LL_GPIO_SetPinPull(ADC1_IN4_PORT, ADC1_IN4_PIN, LL_GPIO_PULL_NO);
+    LL_GPIO_SetPinMode(ADC1_IN4_PORT, ADC1_IN4_PIN, LL_GPIO_MODE_ANALOG);
+}
+
+void GPIO_deinit_adc1_pins(void)
+{
+    gpio_deinit_pin(ADC1_IN4_PORT, ADC1_IN4_PIN);
 }
 
 // Power suppply pins
