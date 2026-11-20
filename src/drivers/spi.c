@@ -269,25 +269,13 @@ void SPI3_init(void)
 
 void HAL_SPI_MspInit(SPI_HandleTypeDef *spiHandle)
 {
-    GPIO_InitTypeDef GPIO_InitStruct = {0};
     if (spiHandle->Instance == SPI2)
     {
         __HAL_RCC_SPI2_CLK_ENABLE();
         __HAL_RCC_DMA1_CLK_ENABLE();
         __HAL_RCC_DMAMUX1_CLK_ENABLE();
-        __HAL_RCC_GPIOB_CLK_ENABLE();
 
-        /**SPI2 GPIO Configuration
-        PB13     ------> SPI2_SCK
-        PB14     ------> SPI2_MISO
-        PB15     ------> SPI2_MOSI
-        */
-        GPIO_InitStruct.Pin = GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF5_SPI2;
-        HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+        GPIO_init_spi2_pins();
 
         /* SPI2 DMA Init */
         /* SPI2_RX Init */
@@ -331,25 +319,7 @@ void HAL_SPI_MspInit(SPI_HandleTypeDef *spiHandle)
     {
         __HAL_RCC_SPI3_CLK_ENABLE();
 
-        __HAL_RCC_GPIOC_CLK_ENABLE();
-        __HAL_RCC_GPIOB_CLK_ENABLE();
-        /**SPI3 GPIO Configuration
-        PC10     ------> SPI3_SCK
-        PB5     ------> SPI3_MOSI
-        */
-        GPIO_InitStruct.Pin = GPIO_PIN_10;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-        GPIO_InitStruct.Alternate = GPIO_AF6_SPI3;
-        HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
-
-        GPIO_InitStruct.Pin = GPIO_PIN_5;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-        GPIO_InitStruct.Alternate = GPIO_AF6_SPI3;
-        HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+        GPIO_init_spi3_pins();
 
         HAL_NVIC_SetPriority(SPI3_IRQn, 5, 0);
         HAL_NVIC_EnableIRQ(SPI3_IRQn);
@@ -363,12 +333,7 @@ void HAL_SPI_MspDeInit(SPI_HandleTypeDef *spiHandle)
         /* Peripheral clock disable */
         __HAL_RCC_SPI2_CLK_DISABLE();
 
-        /**SPI2 GPIO Configuration
-        PB13     ------> SPI2_SCK
-        PB14     ------> SPI2_MISO
-        PB15     ------> SPI2_MOSI
-        */
-        HAL_GPIO_DeInit(GPIOB, GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15);
+        GPIO_deinit_spi2_pins();
 
         /* SPI2 DMA DeInit */
         HAL_DMA_DeInit(spiHandle->hdmarx);
@@ -378,12 +343,7 @@ void HAL_SPI_MspDeInit(SPI_HandleTypeDef *spiHandle)
         /* Peripheral clock disable */
         __HAL_RCC_SPI3_CLK_DISABLE();
 
-        /**SPI3 GPIO Configuration
-        PC10     ------> SPI3_SCK
-        PB5     ------> SPI3_MOSI
-        */
-        HAL_GPIO_DeInit(GPIOC, GPIO_PIN_10);
-        HAL_GPIO_DeInit(GPIOB, GPIO_PIN_5);
+        GPIO_deinit_spi3_pins();
     }
 }
 

@@ -5,6 +5,11 @@
 
 void GPIO_init(void);
 
+void GPIO_init_spi2_pins(void);
+void GPIO_deinit_spi2_pins(void);
+void GPIO_init_spi3_pins(void);
+void GPIO_deinit_spi3_pins(void);
+
 void GPIO_enable_analog_supply(bool is_enabled);
 
 void GPIO_set_adg714_sync_pin(bool is_set);
