@@ -110,9 +110,13 @@ void DMA2_Channel1_IRQHandler()
     HAL_DMA_IRQHandler(&hdma_dac1_ch2);
 }
 
-extern I2C_HandleTypeDef hi2c1;
 void I2C1_EV_IRQHandler(void)
 {
-    HAL_I2C_EV_IRQHandler(&hi2c1);
+    I2C1_ev_irq_handler();
+}
+
+void I2C1_ER_IRQHandler(void)
+{
+    I2C1_er_irq_handler();
 }
 
