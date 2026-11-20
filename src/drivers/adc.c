@@ -5,6 +5,7 @@
 
 #include "system_error.h"
 #include "stm32g4xx_hal.h"
+#include "gpio.h"
 
 #define ADC_MUTEX_BLOCKING_TICKS 1000
 #define ADC_WAIT_mS 1000
@@ -77,8 +78,6 @@ int ADC1_get_value(uint8_t channel, uint32_t *val)
 
 void HAL_ADC_MspInit(ADC_HandleTypeDef* adcHandle)
 {
-
-    GPIO_InitTypeDef GPIO_InitStruct = { 0 };
     RCC_PeriphCLKInitTypeDef PeriphClkInit = { 0 };
     if (adcHandle->Instance == ADC1) {
         PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_ADC12;
@@ -88,12 +87,8 @@ void HAL_ADC_MspInit(ADC_HandleTypeDef* adcHandle)
         }
 
         __HAL_RCC_ADC12_CLK_ENABLE();
-        __HAL_RCC_GPIOA_CLK_ENABLE();
 
-        GPIO_InitStruct.Pin = GPIO_PIN_3;
-        GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
-        GPIO_InitStruct.Pull = GPIO_NOPULL;
-        HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+        GPIO_init_adc1_pins();
     }
 }
 
@@ -101,6 +96,6 @@ void HAL_ADC_MspDeInit(ADC_HandleTypeDef* adcHandle)
 {
     if (adcHandle->Instance == ADC1) {
         __HAL_RCC_ADC12_CLK_DISABLE();
-        HAL_GPIO_DeInit(GPIOA, GPIO_PIN_3);
+        GPIO_deinit_adc1_pins();
     }
 }
