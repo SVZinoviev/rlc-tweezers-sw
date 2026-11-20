@@ -68,8 +68,6 @@ add_executable(${PROJECT_NAME}
     mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_rcc_ex.c
     mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_exti.c
     mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_spi.c
-    mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_uart.c
-    mcu/STM32G4xx_HAL_Driver/Src/stm32g4xx_hal_uart_ex.c
     mcu/startup_stm32g431xx.s
 )
 set_target_properties(${PROJECT_NAME} PROPERTIES SUFFIX ".elf")

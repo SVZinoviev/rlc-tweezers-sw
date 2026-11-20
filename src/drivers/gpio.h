@@ -9,6 +9,8 @@ void GPIO_init_spi2_pins(void);
 void GPIO_deinit_spi2_pins(void);
 void GPIO_init_spi3_pins(void);
 void GPIO_deinit_spi3_pins(void);
+void GPIO_init_usart1_pins(void);
+void GPIO_deinit_usart1_pins(void);
 
 void GPIO_enable_analog_supply(bool is_enabled);
 
