@@ -48,6 +48,16 @@
 #define BUTTON_PUSH_PIN         LL_GPIO_PIN_4
 #define BUTTON_PUSH_PORT        GPIOB
 
+#define SPI2_SCK_PIN            LL_GPIO_PIN_13
+#define SPI2_MISO_PIN           LL_GPIO_PIN_14
+#define SPI2_MOSI_PIN           LL_GPIO_PIN_15
+#define SPI2_PORT               GPIOB
+
+#define SPI3_SCK_PIN            LL_GPIO_PIN_10
+#define SPI3_SCK_PORT           GPIOC
+#define SPI3_MOSI_PIN           LL_GPIO_PIN_5
+#define SPI3_MOSI_PORT          GPIOB
+
 static inline void gpio_write(GPIO_TypeDef *port, uint32_t pin, bool level)
 {
     if (level) {
@@ -77,6 +87,34 @@ static void gpio_init_input(GPIO_TypeDef *port, uint32_t pin, uint32_t pull)
 {
     LL_GPIO_SetPinPull(port, pin, pull);
     LL_GPIO_SetPinMode(port, pin, LL_GPIO_MODE_INPUT);
+}
+
+/* Push-pull alternate function, no pull. Single pin only. */
+static void gpio_init_af(GPIO_TypeDef *port, uint32_t pin, uint32_t speed, uint32_t af)
+{
+    LL_GPIO_SetPinSpeed(port, pin, speed);
+    LL_GPIO_SetPinOutputType(port, pin, LL_GPIO_OUTPUT_PUSHPULL);
+    LL_GPIO_SetPinPull(port, pin, LL_GPIO_PULL_NO);
+    if (pin < LL_GPIO_PIN_8) {
+        LL_GPIO_SetAFPin_0_7(port, pin, af);
+    } else {
+        LL_GPIO_SetAFPin_8_15(port, pin, af);
+    }
+    LL_GPIO_SetPinMode(port, pin, LL_GPIO_MODE_ALTERNATE);
+}
+
+/* Return pin to its reset state (analog, AF0, low speed, push-pull, no pull). Single pin only. */
+static void gpio_deinit_pin(GPIO_TypeDef *port, uint32_t pin)
+{
+    LL_GPIO_SetPinMode(port, pin, LL_GPIO_MODE_ANALOG);
+    if (pin < LL_GPIO_PIN_8) {
+        LL_GPIO_SetAFPin_0_7(port, pin, LL_GPIO_AF_0);
+    } else {
+        LL_GPIO_SetAFPin_8_15(port, pin, LL_GPIO_AF_0);
+    }
+    LL_GPIO_SetPinSpeed(port, pin, LL_GPIO_SPEED_FREQ_LOW);
+    LL_GPIO_SetPinOutputType(port, pin, LL_GPIO_OUTPUT_PUSHPULL);
+    LL_GPIO_SetPinPull(port, pin, LL_GPIO_PULL_NO);
 }
 
 void GPIO_init(void)
@@ -133,6 +171,38 @@ void GPIO_init(void)
     // LL_GPIO_SetPinPull(MCO_PORT, MCO_PIN, LL_GPIO_PULL_NO);
     // LL_GPIO_SetAFPin_8_15(MCO_PORT, MCO_PIN, LL_GPIO_AF_0);
     // LL_GPIO_SetPinMode(MCO_PORT, MCO_PIN, LL_GPIO_MODE_ALTERNATE);
+}
+
+// SPI2 pins: PB13 SCK, PB14 MISO, PB15 MOSI
+void GPIO_init_spi2_pins(void)
+{
+    LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOB);
+
+    gpio_init_af(SPI2_PORT, SPI2_SCK_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_AF_5);
+    gpio_init_af(SPI2_PORT, SPI2_MISO_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_AF_5);
+    gpio_init_af(SPI2_PORT, SPI2_MOSI_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_AF_5);
+}
+
+void GPIO_deinit_spi2_pins(void)
+{
+    gpio_deinit_pin(SPI2_PORT, SPI2_SCK_PIN);
+    gpio_deinit_pin(SPI2_PORT, SPI2_MISO_PIN);
+    gpio_deinit_pin(SPI2_PORT, SPI2_MOSI_PIN);
+}
+
+// SPI3 pins: PC10 SCK, PB5 MOSI
+void GPIO_init_spi3_pins(void)
+{
+    LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOB | LL_AHB2_GRP1_PERIPH_GPIOC);
+
+    gpio_init_af(SPI3_SCK_PORT, SPI3_SCK_PIN, LL_GPIO_SPEED_FREQ_LOW, LL_GPIO_AF_6);
+    gpio_init_af(SPI3_MOSI_PORT, SPI3_MOSI_PIN, LL_GPIO_SPEED_FREQ_LOW, LL_GPIO_AF_6);
+}
+
+void GPIO_deinit_spi3_pins(void)
+{
+    gpio_deinit_pin(SPI3_SCK_PORT, SPI3_SCK_PIN);
+    gpio_deinit_pin(SPI3_MOSI_PORT, SPI3_MOSI_PIN);
 }
 
 // Power suppply pins
