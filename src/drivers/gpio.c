@@ -1,235 +1,199 @@
-#include "stm32g4xx_hal.h"
 #include "gpio.h"
 
-#define ANALOG_EN_PIN           GPIO_PIN_15
+#include "stm32g4xx_ll_bus.h"
+#include "stm32g4xx_ll_gpio.h"
+
+#define ANALOG_EN_PIN           LL_GPIO_PIN_15
 #define ANALOG_EN_PORT          GPIOC
 
-#define nDISP_EN_PIN            GPIO_PIN_2
+#define nDISP_EN_PIN            LL_GPIO_PIN_2
 #define nDISP_EN_PORT           GPIOA
 
-#define OLED_BOOST_EN_PIN       GPIO_PIN_0
+#define OLED_BOOST_EN_PIN       LL_GPIO_PIN_0
 #define OLED_BOOST_EN_PORT      GPIOA
 
-#define ADG714_SYNC_PIN         GPIO_PIN_15
+#define ADG714_SYNC_PIN         LL_GPIO_PIN_15
 #define ADG714_SYNC_PORT        GPIOA
 
-#define ADS127L11_CS_PIN        GPIO_PIN_12
+#define ADS127L11_CS_PIN        LL_GPIO_PIN_12
 #define ADS127L11_CS_PORT       GPIOB
 
-#define ADS127L11_RESET_PIN     GPIO_PIN_6
+#define ADS127L11_RESET_PIN     LL_GPIO_PIN_6
 #define ADS127L11_RESET_PORT    GPIOC
 
-#define ADS127L11_DRDY_PIN      GPIO_PIN_11
+#define ADS127L11_DRDY_PIN      LL_GPIO_PIN_11
 #define ADS127L11_DRDY_PORT     GPIOB
 
-#define FILT_MODE_PIN           GPIO_PIN_6
+#define FILT_MODE_PIN           LL_GPIO_PIN_6
 #define FILT_MODE_PORT          GPIOA
 
-#define MCO_PIN                 GPIO_PIN_8
+#define MCO_PIN                 LL_GPIO_PIN_8
 #define MCO_PORT                GPIOA
 
-#define nBAT_MEAS_PIN           GPIO_PIN_13
+#define nBAT_MEAS_PIN           LL_GPIO_PIN_13
 #define nBAT_MEAS_PORT          GPIOC
 
-#define nCHARGE_PIN             GPIO_PIN_1
+#define nCHARGE_PIN             LL_GPIO_PIN_1
 #define nCHARGE_PORT            GPIOA
 
-#define USB_POWER_DET_PIN       GPIO_PIN_9
+#define USB_POWER_DET_PIN       LL_GPIO_PIN_9
 #define USB_POWER_DET_PORT      GPIOB
 
-#define BUTTON_CW_PIN           GPIO_PIN_6
+#define BUTTON_CW_PIN           LL_GPIO_PIN_6
 #define BUTTON_CW_PORT          GPIOB
 
-#define BUTTON_CCW_PIN          GPIO_PIN_3
+#define BUTTON_CCW_PIN          LL_GPIO_PIN_3
 #define BUTTON_CCW_PORT         GPIOB
 
-#define BUTTON_PUSH_PIN         GPIO_PIN_4
+#define BUTTON_PUSH_PIN         LL_GPIO_PIN_4
 #define BUTTON_PUSH_PORT        GPIOB
+
+static inline void gpio_write(GPIO_TypeDef *port, uint32_t pin, bool level)
+{
+    if (level) {
+        LL_GPIO_SetOutputPin(port, pin);
+    } else {
+        LL_GPIO_ResetOutputPin(port, pin);
+    }
+}
+
+static inline bool gpio_read(GPIO_TypeDef *port, uint32_t pin)
+{
+    return LL_GPIO_IsInputPinSet(port, pin) != 0U;
+}
+
+/* Push-pull output, no pull. The output level is latched before the pin is
+ * switched to output mode, so there is no glitch on the line. */
+static void gpio_init_output(GPIO_TypeDef *port, uint32_t pin, uint32_t speed, bool initial_level)
+{
+    gpio_write(port, pin, initial_level);
+    LL_GPIO_SetPinSpeed(port, pin, speed);
+    LL_GPIO_SetPinOutputType(port, pin, LL_GPIO_OUTPUT_PUSHPULL);
+    LL_GPIO_SetPinPull(port, pin, LL_GPIO_PULL_NO);
+    LL_GPIO_SetPinMode(port, pin, LL_GPIO_MODE_OUTPUT);
+}
+
+static void gpio_init_input(GPIO_TypeDef *port, uint32_t pin, uint32_t pull)
+{
+    LL_GPIO_SetPinPull(port, pin, pull);
+    LL_GPIO_SetPinMode(port, pin, LL_GPIO_MODE_INPUT);
+}
 
 void GPIO_init(void)
 {
-    GPIO_InitTypeDef GPIO_InitStruct = {0};
-
-    __HAL_RCC_GPIOA_CLK_ENABLE();
-    __HAL_RCC_GPIOB_CLK_ENABLE();
-    __HAL_RCC_GPIOC_CLK_ENABLE();
-    __HAL_RCC_GPIOD_CLK_ENABLE();
-    __HAL_RCC_GPIOE_CLK_ENABLE();
+    LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOA |
+                             LL_AHB2_GRP1_PERIPH_GPIOB |
+                             LL_AHB2_GRP1_PERIPH_GPIOC |
+                             LL_AHB2_GRP1_PERIPH_GPIOD |
+                             LL_AHB2_GRP1_PERIPH_GPIOE);
 
     // Analog power supply enable
-    GPIO_InitStruct.Pin = ANALOG_EN_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Pull = GPIO_NOPULL;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(ANALOG_EN_PORT, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(ANALOG_EN_PORT, GPIO_InitStruct.Pin, GPIO_PIN_SET);
+    gpio_init_output(ANALOG_EN_PORT, ANALOG_EN_PIN, LL_GPIO_SPEED_FREQ_HIGH, true);
 
     // OLED boost enable
-    GPIO_InitStruct.Pin = OLED_BOOST_EN_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Pull = GPIO_NOPULL;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(OLED_BOOST_EN_PORT, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(OLED_BOOST_EN_PORT, GPIO_InitStruct.Pin, GPIO_PIN_SET);
+    gpio_init_output(OLED_BOOST_EN_PORT, OLED_BOOST_EN_PIN, LL_GPIO_SPEED_FREQ_HIGH, true);
 
     // Display enable
-    GPIO_InitStruct.Pin = nDISP_EN_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Pull = GPIO_NOPULL;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(nDISP_EN_PORT, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(nDISP_EN_PORT, GPIO_InitStruct.Pin, GPIO_PIN_RESET);
+    gpio_init_output(nDISP_EN_PORT, nDISP_EN_PIN, LL_GPIO_SPEED_FREQ_HIGH, false);
 
     // ADG714 pins
     // ~SYNC
-    GPIO_InitStruct.Pin = ADG714_SYNC_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Pull = GPIO_NOPULL;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(ADG714_SYNC_PORT, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(ADG714_SYNC_PORT, GPIO_InitStruct.Pin, GPIO_PIN_SET);
+    gpio_init_output(ADG714_SYNC_PORT, ADG714_SYNC_PIN, LL_GPIO_SPEED_FREQ_HIGH, true);
 
     // ADS127L11 pins
     // ~CS
-    GPIO_InitStruct.Pin = ADS127L11_CS_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Pull = GPIO_NOPULL;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(ADS127L11_CS_PORT, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(ADS127L11_CS_PORT, GPIO_InitStruct.Pin, GPIO_PIN_SET);
+    gpio_init_output(ADS127L11_CS_PORT, ADS127L11_CS_PIN, LL_GPIO_SPEED_FREQ_HIGH, true);
 
     // ~RESET
-    GPIO_InitStruct.Pin = ADS127L11_RESET_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Pull = GPIO_NOPULL;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(ADS127L11_RESET_PORT, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(ADS127L11_RESET_PORT, GPIO_InitStruct.Pin, GPIO_PIN_SET);
+    gpio_init_output(ADS127L11_RESET_PORT, ADS127L11_RESET_PIN, LL_GPIO_SPEED_FREQ_LOW, true);
 
-    // ~DRDY
-    GPIO_InitStruct.Pin = ADS127L11_DRDY_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-    GPIO_InitStruct.Pull = GPIO_PULLUP;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(ADS127L11_DRDY_PORT, &GPIO_InitStruct);
+    // ~DRDY (EXTI line is configured in ext_interrupts.c)
+    gpio_init_input(ADS127L11_DRDY_PORT, ADS127L11_DRDY_PIN, LL_GPIO_PULL_UP);
 
     // Filter mode
-    GPIO_InitStruct.Pin = FILT_MODE_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Pull = GPIO_NOPULL;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(FILT_MODE_PORT, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(FILT_MODE_PORT, GPIO_InitStruct.Pin, GPIO_PIN_RESET);
+    gpio_init_output(FILT_MODE_PORT, FILT_MODE_PIN, LL_GPIO_SPEED_FREQ_LOW, false);
 
     // Battery measurement enable
-    GPIO_InitStruct.Pin = nBAT_MEAS_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    GPIO_InitStruct.Pull = GPIO_NOPULL;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(nBAT_MEAS_PORT, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(nBAT_MEAS_PORT, GPIO_InitStruct.Pin, GPIO_PIN_SET);
+    gpio_init_output(nBAT_MEAS_PORT, nBAT_MEAS_PIN, LL_GPIO_SPEED_FREQ_HIGH, true);
 
     // Battery charge pin
-    GPIO_InitStruct.Pin = nCHARGE_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-    GPIO_InitStruct.Pull = GPIO_PULLUP;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(nCHARGE_PORT, &GPIO_InitStruct);
+    gpio_init_input(nCHARGE_PORT, nCHARGE_PIN, LL_GPIO_PULL_UP);
 
     // USB power det
-    GPIO_InitStruct.Pin = USB_POWER_DET_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
-    GPIO_InitStruct.Pull = GPIO_PULLDOWN;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-    HAL_GPIO_Init(USB_POWER_DET_PORT, &GPIO_InitStruct);
+    gpio_init_input(USB_POWER_DET_PORT, USB_POWER_DET_PIN, LL_GPIO_PULL_DOWN);
 
-    // CW, CCW, PUSH buttons
-    GPIO_InitStruct.Pin = BUTTON_CW_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-    GPIO_InitStruct.Pull = GPIO_PULLUP;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(BUTTON_CW_PORT, &GPIO_InitStruct);
-
-    GPIO_InitStruct.Pin = BUTTON_CCW_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-    GPIO_InitStruct.Pull = GPIO_PULLUP;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(BUTTON_CCW_PORT, &GPIO_InitStruct);
-
-    GPIO_InitStruct.Pin = BUTTON_PUSH_PIN;
-    GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-    GPIO_InitStruct.Pull = GPIO_PULLUP;
-    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-    HAL_GPIO_Init(BUTTON_PUSH_PORT, &GPIO_InitStruct);
+    // CW, CCW, PUSH buttons (EXTI lines are configured in ext_interrupts.c)
+    gpio_init_input(BUTTON_CW_PORT, BUTTON_CW_PIN, LL_GPIO_PULL_UP);
+    gpio_init_input(BUTTON_CCW_PORT, BUTTON_CCW_PIN, LL_GPIO_PULL_UP);
+    gpio_init_input(BUTTON_PUSH_PORT, BUTTON_PUSH_PIN, LL_GPIO_PULL_UP);
 
     // MCO PIN
-    // GPIO_InitStruct.Pin = MCO_PIN;
-    // GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-    // GPIO_InitStruct.Pull = GPIO_NOPULL;
-    // GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-    // GPIO_InitStruct.Alternate = GPIO_AF0_MCO;
-    // HAL_GPIO_Init(MCO_PORT, &GPIO_InitStruct);
+    // LL_GPIO_SetPinSpeed(MCO_PORT, MCO_PIN, LL_GPIO_SPEED_FREQ_LOW);
+    // LL_GPIO_SetPinOutputType(MCO_PORT, MCO_PIN, LL_GPIO_OUTPUT_PUSHPULL);
+    // LL_GPIO_SetPinPull(MCO_PORT, MCO_PIN, LL_GPIO_PULL_NO);
+    // LL_GPIO_SetAFPin_8_15(MCO_PORT, MCO_PIN, LL_GPIO_AF_0);
+    // LL_GPIO_SetPinMode(MCO_PORT, MCO_PIN, LL_GPIO_MODE_ALTERNATE);
 }
 
 // Power suppply pins
 void GPIO_enable_analog_supply(bool is_enabled)
 {
-    HAL_GPIO_WritePin(ANALOG_EN_PORT, ANALOG_EN_PIN, is_enabled ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    gpio_write(ANALOG_EN_PORT, ANALOG_EN_PIN, is_enabled);
 }
 
 // ADG714 MUX pins
 void GPIO_set_adg714_sync_pin(bool is_set)
 {
-    HAL_GPIO_WritePin(ADG714_SYNC_PORT, ADG714_SYNC_PIN, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    gpio_write(ADG714_SYNC_PORT, ADG714_SYNC_PIN, is_set);
 }
 
 // ADS172L11 ADC pins
 void GPIO_set_ads127l11_reset_pin(bool is_set)
 {
-    HAL_GPIO_WritePin(ADS127L11_RESET_PORT, ADS127L11_RESET_PIN, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    gpio_write(ADS127L11_RESET_PORT, ADS127L11_RESET_PIN, is_set);
 }
 
 void GPIO_set_ads127l11_cs_pin(bool is_set)
 {
-    HAL_GPIO_WritePin(ADS127L11_CS_PORT, ADS127L11_CS_PIN, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    gpio_write(ADS127L11_CS_PORT, ADS127L11_CS_PIN, is_set);
 }
 
 bool GPIO_get_ads127l11_drdy_pin(void)
 {
-    return HAL_GPIO_ReadPin(ADS127L11_DRDY_PORT, ADS127L11_DRDY_PIN) == GPIO_PIN_SET ? 1 : 0;
+    return gpio_read(ADS127L11_DRDY_PORT, ADS127L11_DRDY_PIN);
 }
 
 void GPIO_set_filter_low_freq(bool is_set)
 {
-    HAL_GPIO_WritePin(FILT_MODE_PORT, FILT_MODE_PIN, is_set ? GPIO_PIN_SET : GPIO_PIN_RESET);
+    gpio_write(FILT_MODE_PORT, FILT_MODE_PIN, is_set);
 }
 
 void GPIO_battery_measurement_enable(bool is_enabled)
 {
-    HAL_GPIO_WritePin(nBAT_MEAS_PORT, nBAT_MEAS_PIN, is_enabled ? GPIO_PIN_RESET : GPIO_PIN_SET);
+    gpio_write(nBAT_MEAS_PORT, nBAT_MEAS_PIN, !is_enabled);
 }
 
 bool GPIO_is_usb_on_power_state()
 {
-    return HAL_GPIO_ReadPin(USB_POWER_DET_PORT, USB_POWER_DET_PIN) == GPIO_PIN_SET;
+    return gpio_read(USB_POWER_DET_PORT, USB_POWER_DET_PIN);
 }
 
 bool GPIO_is_charging_state()
 {
-    return HAL_GPIO_ReadPin(nCHARGE_PORT, nCHARGE_PIN) == GPIO_PIN_RESET;
+    return !gpio_read(nCHARGE_PORT, nCHARGE_PIN);
 }
 
 bool GPIO_is_cw_pressed()
 {
-    return HAL_GPIO_ReadPin(BUTTON_CW_PORT, BUTTON_CW_PIN) == GPIO_PIN_RESET;
+    return !gpio_read(BUTTON_CW_PORT, BUTTON_CW_PIN);
 }
 
 bool GPIO_is_ccw_pressed()
 {
-    return HAL_GPIO_ReadPin(BUTTON_CCW_PORT, BUTTON_CCW_PIN) == GPIO_PIN_RESET;
+    return !gpio_read(BUTTON_CCW_PORT, BUTTON_CCW_PIN);
 }
 
 bool GPIO_is_push_pressed()
 {
-    return HAL_GPIO_ReadPin(BUTTON_PUSH_PORT, BUTTON_PUSH_PIN) == GPIO_PIN_RESET;
+    return !gpio_read(BUTTON_PUSH_PORT, BUTTON_PUSH_PIN);
 }
