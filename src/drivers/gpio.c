@@ -58,6 +58,10 @@
 #define SPI3_MOSI_PIN           LL_GPIO_PIN_5
 #define SPI3_MOSI_PORT          GPIOB
 
+#define USART1_TX_PIN           LL_GPIO_PIN_9
+#define USART1_RX_PIN           LL_GPIO_PIN_10
+#define USART1_PORT             GPIOA
+
 static inline void gpio_write(GPIO_TypeDef *port, uint32_t pin, bool level)
 {
     if (level) {
@@ -89,12 +93,12 @@ static void gpio_init_input(GPIO_TypeDef *port, uint32_t pin, uint32_t pull)
     LL_GPIO_SetPinMode(port, pin, LL_GPIO_MODE_INPUT);
 }
 
-/* Push-pull alternate function, no pull. Single pin only. */
-static void gpio_init_af(GPIO_TypeDef *port, uint32_t pin, uint32_t speed, uint32_t af)
+/* Push-pull alternate function. Single pin only. */
+static void gpio_init_af(GPIO_TypeDef *port, uint32_t pin, uint32_t speed, uint32_t pull, uint32_t af)
 {
     LL_GPIO_SetPinSpeed(port, pin, speed);
     LL_GPIO_SetPinOutputType(port, pin, LL_GPIO_OUTPUT_PUSHPULL);
-    LL_GPIO_SetPinPull(port, pin, LL_GPIO_PULL_NO);
+    LL_GPIO_SetPinPull(port, pin, pull);
     if (pin < LL_GPIO_PIN_8) {
         LL_GPIO_SetAFPin_0_7(port, pin, af);
     } else {
@@ -178,9 +182,9 @@ void GPIO_init_spi2_pins(void)
 {
     LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOB);
 
-    gpio_init_af(SPI2_PORT, SPI2_SCK_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_AF_5);
-    gpio_init_af(SPI2_PORT, SPI2_MISO_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_AF_5);
-    gpio_init_af(SPI2_PORT, SPI2_MOSI_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_AF_5);
+    gpio_init_af(SPI2_PORT, SPI2_SCK_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_PULL_NO, LL_GPIO_AF_5);
+    gpio_init_af(SPI2_PORT, SPI2_MISO_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_PULL_NO, LL_GPIO_AF_5);
+    gpio_init_af(SPI2_PORT, SPI2_MOSI_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_PULL_NO, LL_GPIO_AF_5);
 }
 
 void GPIO_deinit_spi2_pins(void)
@@ -195,14 +199,29 @@ void GPIO_init_spi3_pins(void)
 {
     LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOB | LL_AHB2_GRP1_PERIPH_GPIOC);
 
-    gpio_init_af(SPI3_SCK_PORT, SPI3_SCK_PIN, LL_GPIO_SPEED_FREQ_LOW, LL_GPIO_AF_6);
-    gpio_init_af(SPI3_MOSI_PORT, SPI3_MOSI_PIN, LL_GPIO_SPEED_FREQ_LOW, LL_GPIO_AF_6);
+    gpio_init_af(SPI3_SCK_PORT, SPI3_SCK_PIN, LL_GPIO_SPEED_FREQ_LOW, LL_GPIO_PULL_NO, LL_GPIO_AF_6);
+    gpio_init_af(SPI3_MOSI_PORT, SPI3_MOSI_PIN, LL_GPIO_SPEED_FREQ_LOW, LL_GPIO_PULL_NO, LL_GPIO_AF_6);
 }
 
 void GPIO_deinit_spi3_pins(void)
 {
     gpio_deinit_pin(SPI3_SCK_PORT, SPI3_SCK_PIN);
     gpio_deinit_pin(SPI3_MOSI_PORT, SPI3_MOSI_PIN);
+}
+
+// USART1 pins: PA9 TX, PA10 RX
+void GPIO_init_usart1_pins(void)
+{
+    LL_AHB2_GRP1_EnableClock(LL_AHB2_GRP1_PERIPH_GPIOA);
+
+    gpio_init_af(USART1_PORT, USART1_TX_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_PULL_UP, LL_GPIO_AF_7);
+    gpio_init_af(USART1_PORT, USART1_RX_PIN, LL_GPIO_SPEED_FREQ_HIGH, LL_GPIO_PULL_UP, LL_GPIO_AF_7);
+}
+
+void GPIO_deinit_usart1_pins(void)
+{
+    gpio_deinit_pin(USART1_PORT, USART1_TX_PIN);
+    gpio_deinit_pin(USART1_PORT, USART1_RX_PIN);
 }
 
 // Power suppply pins

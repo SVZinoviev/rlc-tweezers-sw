@@ -1,6 +1,5 @@
-#include "stm32g4xx_hal.h"
-
 #include "uart.h"
+#include "gpio.h"
 #include "system_error.h"
 
 #include "FreeRTOS.h"
@@ -8,72 +7,116 @@
 #include "queue.h"
 #include "semphr.h"
 
-#define USART1_PINS (GPIO_PIN_9 | GPIO_PIN_10)
-#define USART1_PORT GPIOA
+#include "stm32g4xx_ll_bus.h"
+#include "stm32g4xx_ll_rcc.h"
+#include "stm32g4xx_ll_usart.h"
 
-UART_HandleTypeDef huart1;
-static TaskHandle_t uart1_tx_task_to_notify = NULL;
-static xSemaphoreHandle uart1_mutex;
+#define USART1_BAUDRATE         115200U
+#define USART1_IRQ_PRIORITY     6U
+#define USART1_RX_QUEUE_LEN     100U
+#define USART1_RX_TIMEOUT_TICKS 100U
+
+/* Max time to wait for TEACK/REACK after enabling the USART */
+#define USART1_ACK_SPIN_LIMIT   100000U
+
+/* TX completion timeout: ~87 us/byte at 115200 8N1, plus a generous margin */
+#define USART1_TX_TIMEOUT_MS(len)   ((len) / 10U + 100U)
+
+static SemaphoreHandle_t usart1_mutex = NULL;
 static QueueHandle_t usart1_rx_queue = NULL;
+
+/* TX transaction context, shared between task and ISR */
+static volatile TaskHandle_t usart1_tx_task = NULL;
+static const uint8_t *volatile usart1_tx_ptr = NULL;
+static volatile size_t usart1_tx_left = 0U;
+
+static uint32_t usart1_get_kernel_clock(void)
+{
+    /* USART1 is clocked from PCLK2; SystemCoreClock holds HCLK */
+    return __LL_RCC_CALC_PCLK2_FREQ(SystemCoreClock, LL_RCC_GetAPB2Prescaler());
+}
 
 void USART1_init(void)
 {
-    huart1.Instance = USART1;
-    huart1.Init.BaudRate = 115200;
-    huart1.Init.WordLength = UART_WORDLENGTH_8B;
-    huart1.Init.StopBits = UART_STOPBITS_1;
-    huart1.Init.Parity = UART_PARITY_NONE;
-    huart1.Init.Mode = UART_MODE_TX_RX;
-    huart1.Init.HwFlowCtl = UART_HWCONTROL_NONE;
-    huart1.Init.OverSampling = UART_OVERSAMPLING_16;
-    huart1.Init.OneBitSampling = UART_ONE_BIT_SAMPLE_ENABLE;
-    huart1.AdvancedInit.AdvFeatureInit = UART_ADVFEATURE_NO_INIT;
-    if (HAL_UART_Init(&huart1) != HAL_OK)
-    {
+    uint32_t spin = 0U;
+
+    usart1_mutex = xSemaphoreCreateMutex();
+    usart1_rx_queue = xQueueCreate(USART1_RX_QUEUE_LEN, sizeof(uint8_t));
+
+    if (usart1_mutex == NULL || usart1_rx_queue == NULL) {
         error_handler();
     }
 
-    if (HAL_UARTEx_SetTxFifoThreshold(&huart1, UART_TXFIFO_THRESHOLD_1_8) != HAL_OK)
-    {
-        error_handler();
+    LL_RCC_SetUSARTClockSource(LL_RCC_USART1_CLKSOURCE_PCLK2);
+    LL_APB2_GRP1_EnableClock(LL_APB2_GRP1_PERIPH_USART1);
+
+    GPIO_init_usart1_pins();
+
+    /* Configuration requires UE = 0 */
+    LL_USART_Disable(USART1);
+
+    /* 115200 8N1, TX+RX, no flow control, oversampling 16, one-bit sampling */
+    LL_USART_ConfigCharacter(USART1, LL_USART_DATAWIDTH_8B, LL_USART_PARITY_NONE, LL_USART_STOPBITS_1);
+    LL_USART_SetTransferDirection(USART1, LL_USART_DIRECTION_TX_RX);
+    LL_USART_SetHWFlowCtrl(USART1, LL_USART_HWCONTROL_NONE);
+    LL_USART_SetOverSampling(USART1, LL_USART_OVERSAMPLING_16);
+    LL_USART_EnableOneBitSamp(USART1);
+    LL_USART_SetPrescaler(USART1, LL_USART_PRESCALER_DIV1);
+    LL_USART_SetBaudRate(USART1, usart1_get_kernel_clock(), LL_USART_PRESCALER_DIV1,
+                         LL_USART_OVERSAMPLING_16, USART1_BAUDRATE);
+
+    /* Plain asynchronous mode (no LIN, clock output, smartcard, half-duplex, IrDA) */
+    LL_USART_ConfigAsyncMode(USART1);
+
+    LL_USART_SetTXFIFOThreshold(USART1, LL_USART_FIFOTHRESHOLD_1_8);
+    LL_USART_SetRXFIFOThreshold(USART1, LL_USART_FIFOTHRESHOLD_1_8);
+    LL_USART_DisableFIFO(USART1);
+
+    LL_USART_Enable(USART1);
+
+    while ((!LL_USART_IsActiveFlag_TEACK(USART1) || !LL_USART_IsActiveFlag_REACK(USART1))) {
+        if (++spin > USART1_ACK_SPIN_LIMIT) {
+            error_handler();
+        }
     }
 
-    if (HAL_UARTEx_SetRxFifoThreshold(&huart1, UART_RXFIFO_THRESHOLD_1_8) != HAL_OK)
-    {
-        error_handler();
-    }
+    LL_USART_ClearFlag_ORE(USART1);
+    LL_USART_EnableIT_RXNE_RXFNE(USART1);
 
-    if (HAL_UARTEx_DisableFifoMode(&huart1) != HAL_OK)
-    {
-        error_handler();
-    }
-
-    uart1_mutex = xSemaphoreCreateMutex();
-    usart1_rx_queue = xQueueCreate(100, 1);
-
-    if(uart1_mutex == NULL &&
-        usart1_rx_queue == NULL) {
-        error_handler();
-    }
-
-    ATOMIC_SET_BIT(huart1.Instance->CR1, USART_CR1_RXNEIE);
+    NVIC_SetPriority(USART1_IRQn, USART1_IRQ_PRIORITY);
+    NVIC_EnableIRQ(USART1_IRQn);
 }
 
 int USART1_tx(const char *p_buffer, size_t len)
 {
     int ret = -1;
 
-    xSemaphoreTake(uart1_mutex, portMAX_DELAY);
-
-    uart1_tx_task_to_notify = xTaskGetCurrentTaskHandle();
-
-    if (HAL_UART_Transmit_IT(&huart1, (uint8_t *)p_buffer, len) == HAL_OK)
-    {
-        ret = 0;
-        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (p_buffer == NULL || len == 0U) {
+        return ret;
     }
 
-    xSemaphoreGive(uart1_mutex);
+    xSemaphoreTake(usart1_mutex, portMAX_DELAY);
+
+    /* Drop a stale notification possibly left by an earlier timed-out transfer */
+    (void)ulTaskNotifyTake(pdTRUE, 0);
+
+    usart1_tx_task = xTaskGetCurrentTaskHandle();
+    usart1_tx_ptr = (const uint8_t *)p_buffer;
+    usart1_tx_left = len;
+
+    /* TXE ISR feeds bytes, then TC ISR signals completion */
+    LL_USART_EnableIT_TXE_TXFNF(USART1);
+
+    if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(USART1_TX_TIMEOUT_MS(len))) != 0U) {
+        ret = 0;
+    } else {
+        LL_USART_DisableIT_TXE_TXFNF(USART1);
+        LL_USART_DisableIT_TC(USART1);
+    }
+
+    usart1_tx_task = NULL;
+
+    xSemaphoreGive(usart1_mutex);
 
     return ret;
 }
@@ -82,106 +125,62 @@ int USART1_rx_byte(char *ch)
 {
     int ret = -1;
 
-    if(xQueueReceive(usart1_rx_queue, ch, 100) == pdPASS) {
+    if (xQueueReceive(usart1_rx_queue, ch, USART1_RX_TIMEOUT_TICKS) == pdPASS) {
         ret = 0;
     }
 
     return ret;
 }
 
-extern UART_HandleTypeDef huart1;
 void USART1_IRQHandler(void)
 {
-    uint32_t SR = huart1.Instance->ISR;
     BaseType_t higher_prio_task_woken = pdFALSE;
-    uint16_t data;
 
-    if(SR & USART_ISR_FE) {
-        huart1.Instance->ICR = USART_ICR_FECF;
+    /* Receive errors: just clear, the affected byte (if any) is still read below */
+    if (LL_USART_IsActiveFlag_PE(USART1)) {
+        LL_USART_ClearFlag_PE(USART1);
+    }
+    if (LL_USART_IsActiveFlag_FE(USART1)) {
+        LL_USART_ClearFlag_FE(USART1);
+    }
+    if (LL_USART_IsActiveFlag_NE(USART1)) {
+        LL_USART_ClearFlag_NE(USART1);
+    }
+    if (LL_USART_IsActiveFlag_ORE(USART1)) {
+        /* Overrun blocks further reception until cleared */
+        LL_USART_ClearFlag_ORE(USART1);
     }
 
-    if(SR & USART_ISR_PE) {
-        huart1.Instance->ICR = USART_ICR_PECF;
-    }
+    if (LL_USART_IsActiveFlag_RXNE_RXFNE(USART1)) {
+        uint8_t data = LL_USART_ReceiveData8(USART1);
 
-    if(SR & USART_ISR_NE) {
-        huart1.Instance->ICR = USART_ICR_NECF;
-    }
-
-    if(SR & USART_ISR_RXNE){
-        data = huart1.Instance->RDR;
-
-        if(usart1_rx_queue != NULL) {
-            xQueueSendFromISR(usart1_rx_queue, &data, &higher_prio_task_woken);
-
-            if(higher_prio_task_woken) {
-                portYIELD_FROM_ISR(higher_prio_task_woken);
-            }
+        if (usart1_rx_queue != NULL) {
+            (void)xQueueSendFromISR(usart1_rx_queue, &data, &higher_prio_task_woken);
         }
     }
 
-    HAL_UART_IRQHandler(&huart1);
-}
-
-void HAL_UART_TxCpltCallback(UART_HandleTypeDef *huart)
-{
-    BaseType_t higher_prio_task_woken = pdFALSE;
-
-    if (huart == &huart1)
-    {
-        vTaskNotifyGiveFromISR( uart1_tx_task_to_notify,
-                                &higher_prio_task_woken );
-
-        uart1_tx_task_to_notify = NULL;
-        portYIELD_FROM_ISR(higher_prio_task_woken);
-    }
-}
-
-void HAL_UART_MspInit(UART_HandleTypeDef *uartHandle)
-{
-    GPIO_InitTypeDef GPIO_InitStruct = {0};
-    RCC_PeriphCLKInitTypeDef PeriphClkInit = {0};
-
-    if (uartHandle->Instance == USART1)
-    {
-        PeriphClkInit.PeriphClockSelection = RCC_PERIPHCLK_USART1;
-        PeriphClkInit.Usart1ClockSelection = RCC_USART1CLKSOURCE_PCLK2;
-        if (HAL_RCCEx_PeriphCLKConfig(&PeriphClkInit) != HAL_OK)
-        {
-            error_handler();
+    if (LL_USART_IsEnabledIT_TXE_TXFNF(USART1) && LL_USART_IsActiveFlag_TXE_TXFNF(USART1)) {
+        if (usart1_tx_left > 0U) {
+            LL_USART_TransmitData8(USART1, *usart1_tx_ptr);
+            usart1_tx_ptr++;
+            usart1_tx_left--;
         }
 
-        /* USART1 clock enable */
-        __HAL_RCC_USART1_CLK_ENABLE();
-
-        __HAL_RCC_GPIOA_CLK_ENABLE();
-
-        GPIO_InitStruct.Pin = USART1_PINS;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
-        GPIO_InitStruct.Pull = GPIO_PULLUP;
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF7_USART1;
-        HAL_GPIO_Init(USART1_PORT, &GPIO_InitStruct);
-
-        /* USART1 interrupt Init */
-        HAL_NVIC_SetPriority(USART1_IRQn, 6, 0);
-        HAL_NVIC_EnableIRQ(USART1_IRQn);
+        if (usart1_tx_left == 0U) {
+            /* Last byte is in TDR: wait for it to leave the shift register */
+            LL_USART_DisableIT_TXE_TXFNF(USART1);
+            LL_USART_EnableIT_TC(USART1);
+        }
     }
-}
 
-void HAL_UART_MspDeInit(UART_HandleTypeDef *uartHandle)
-{
+    if (LL_USART_IsEnabledIT_TC(USART1) && LL_USART_IsActiveFlag_TC(USART1)) {
+        LL_USART_DisableIT_TC(USART1);
 
-    if (uartHandle->Instance == USART1)
-    {
-        /* Peripheral clock disable */
-        __HAL_RCC_USART1_CLK_DISABLE();
-
-        /**USART1 GPIO Configuration
-        */
-        HAL_GPIO_DeInit(GPIOA, USART1_PINS);
-
-        /* USART1 interrupt Deinit */
-        HAL_NVIC_DisableIRQ(USART1_IRQn);
+        if (usart1_tx_task != NULL) {
+            vTaskNotifyGiveFromISR(usart1_tx_task, &higher_prio_task_woken);
+            usart1_tx_task = NULL;
+        }
     }
+
+    portYIELD_FROM_ISR(higher_prio_task_woken);
 }
