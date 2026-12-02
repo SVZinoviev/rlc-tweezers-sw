@@ -68,8 +68,6 @@ void DebugMon_Handler(void)
 /* please refer to the startup file (startup_stm32f3xx.s).                    */
 /******************************************************************************/
 extern TIM_HandleTypeDef time_base_tim_hndl;
-extern SPI_HandleTypeDef hspi2;
-extern SPI_HandleTypeDef hspi3;
 
 /**
  * @brief This function handles TIM15 global interrupt.
@@ -80,15 +78,16 @@ void TIM1_BRK_TIM15_IRQHandler(void)
 }
 
 /**
- * @brief This function handles DMA1 channel3 global interrupt.
+ * @brief SPI2 TX DMA channel interrupt.
  */
-extern DMA_HandleTypeDef hdma_spi2_tx;
 void DMA1_Channel1_IRQHandler(void)
 {
-    HAL_DMA_IRQHandler(&hdma_spi2_tx);
+    SPI2_DMA_tx_IRQ_handler();
 }
 
-extern DMA_HandleTypeDef hdma_spi2_rx;
+/**
+ * @brief SPI2 RX DMA channel interrupt.
+ */
 void DMA1_Channel2_IRQHandler(void)
 {
     SPI2_DMA_IRQ_handler();
@@ -96,12 +95,12 @@ void DMA1_Channel2_IRQHandler(void)
 
 void SPI2_IRQHandler(void)
 {
-    HAL_SPI_IRQHandler(&hspi2);
+    SPI2_IRQ_handler();
 }
 
 void SPI3_IRQHandler(void)
 {
-    HAL_SPI_IRQHandler(&hspi3);
+    SPI3_IRQ_handler();
 }
 
 extern DMA_HandleTypeDef hdma_dac1_ch2;
