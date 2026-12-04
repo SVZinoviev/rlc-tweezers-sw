@@ -3,4 +3,4 @@
 	url = https://github.com/ThrowTheSwitch/Unity.git
 [submodule "kaikki-framework"]
 	path = kaikki-framework
-	url = git@bitbucket.org:SVZinoviev/kaikki-framework.git
+	url = git@github.com:SVZinoviev/kaikki-framework.git
