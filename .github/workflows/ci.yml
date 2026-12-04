@@ -1,0 +1,87 @@
+name: CI
+
+on: push
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    name: Firmware (${{ matrix.build_type }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with:
+          release: 10-2020-q4
+
+      - name: Configure
+        env:
+          # Any warning fails the build, except the two categories that already
+          # occur in the code. Drop the -Wno-error flags once those are fixed.
+          CFLAGS: -Werror -Wno-error=unused-variable -Wno-error=unused-function
+        run: cmake -S src -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+
+      - name: Build
+        run: cmake --build build --parallel
+
+  host-tests:
+    name: Host tests (C)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Build firmware unit tests
+        run: |
+          cmake -S tests -B build-tests
+          cmake --build build-tests --parallel
+
+      - name: Run firmware unit tests
+        run: ctest --test-dir build-tests --output-on-failure --no-tests=error
+
+      - name: Build framework tests
+        run: make -C kaikki-framework/tests
+
+      # The framework Makefile ignores test exit codes, so run the binaries
+      # again here to make failures count.
+      - name: Run framework tests
+        working-directory: kaikki-framework/tests
+        run: |
+          status=0
+          for test in build/*_test build_release/*_test; do
+            echo "== $test"
+            "$test" || status=1
+          done
+          exit $status
+
+  tools-tests:
+    name: Tools tests (Python)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk python3-venv xvfb
+          python3 -m venv .venv
+          .venv/bin/pip install -r tools/requirements.txt
+
+      # The GUI tests skip themselves without a display; fail here instead.
+      - name: Check virtual display
+        run: xvfb-run -a .venv/bin/python -c "import tkinter; tkinter.Tk().destroy()"
+
+      - name: Run tests
+        run: xvfb-run -a .venv/bin/python -m unittest discover -s tools/tests -v
