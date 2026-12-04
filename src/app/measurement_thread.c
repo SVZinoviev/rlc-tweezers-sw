@@ -336,11 +336,6 @@ static int measure_u(int32_t *buffer, uint32_t samples_count)
     return ret;
 }
 
-static void filter_lp(double complex* out, double complex in, float alpha)
-{
-    *out = *out * (1.0 - alpha) + in * alpha;
-}
-
 static void measure_ui_vectors(void)
 {
     int64_t in_phase, quadrature;
