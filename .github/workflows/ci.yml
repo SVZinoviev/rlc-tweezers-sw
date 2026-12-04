@@ -83,3 +83,60 @@ jobs:
 
       - name: Run tests
         run: xvfb-run -a .venv/bin/python -m unittest discover -s tools/tests -v
+
+  tag-check:
+    name: Check tag is on master
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      on_master: ${{ steps.check.outputs.on_master }}
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - id: check
+        run: |
+          if git merge-base --is-ancestor HEAD origin/master; then
+            echo "on_master=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "on_master=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Tag $GITHUB_REF_NAME is not on master, no firmware artifacts built"
+          fi
+          # Artifact names cannot contain slashes.
+          echo "version=${GITHUB_REF_NAME//\//-}" >> "$GITHUB_OUTPUT"
+
+  firmware-artifacts:
+    name: Firmware artifacts (${{ matrix.build_type }})
+    needs: [tag-check, firmware, host-tests, tools-tests]
+    if: needs.tag-check.outputs.on_master == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        build_type: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: carlosperate/arm-none-eabi-gcc-action@v1
+        with:
+          release: 10-2020-q4
+
+      - name: Build
+        run: |
+          cmake -S src -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
+          cmake --build build --parallel
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rlc-tweezers-v2-${{ needs.tag-check.outputs.version }}-${{ matrix.build_type }}
+          path: |
+            build/rlc-tweezers-v2.elf
+            build/rlc-tweezers-v2.hex
+            build/rlc-tweezers-v2.bin
+            build/rlc-tweezers-v2.map
+          if-no-files-found: error
