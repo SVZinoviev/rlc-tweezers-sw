@@ -10,7 +10,6 @@ float cos_q[10];
 
 void impedance_calc_im_re(struct meas_data_s *raw_data, double complex *result, float phase_offset)
 {
-    float volatile phase;
     float Re = 0, Im = 0;
 
     *result = 0 + 0 * I;

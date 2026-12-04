@@ -25,9 +25,7 @@ jobs:
 
       - name: Configure
         env:
-          # Any warning fails the build, except the two categories that already
-          # occur in the code. Drop the -Wno-error flags once those are fixed.
-          CFLAGS: -Werror -Wno-error=unused-variable -Wno-error=unused-function
+          CFLAGS: -Werror -Wno-error=unused-variable
         run: cmake -S src -B build -DCMAKE_BUILD_TYPE=${{ matrix.build_type }}
 
       - name: Build
